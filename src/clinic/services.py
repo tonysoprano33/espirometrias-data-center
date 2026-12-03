@@ -313,6 +313,7 @@ def agregar_seccion_espirometria(
     broncodilatador_positivo: bool = False,
     dx_epoc: bool = False,
     dx_asma_bronquial: bool = False,
+    bd_negativo: bool = False,
 ):
     t = doc.add_paragraph()
     t.paragraph_format.space_before = Pt(18)
@@ -361,6 +362,16 @@ def agregar_seccion_espirometria(
         asma_run.font.size = Pt(15)
         asma_run.bold = True
         asma_run.font.color.rgb = RGBColor(40, 90, 150)
+
+    if bd_negativo:
+        bd_p = doc.add_paragraph()
+        bd_p.paragraph_format.space_before = Pt(4)
+        bd_p.paragraph_format.space_after = Pt(12)
+        bd_run = bd_p.add_run("BD: NEGATIVO")
+        bd_run.font.name = "Times New Roman"
+        bd_run.font.size = Pt(15)
+        bd_run.bold = True
+        bd_run.font.color.rgb = RGBColor(40, 90, 150)
 
     if broncodilatador_positivo:
         bronco_p = doc.add_paragraph()
@@ -741,6 +752,7 @@ def _single_page_spirometry_artifact(
     broncodilatador_positivo: bool,
     dx_epoc: bool,
     dx_asma_bronquial: bool,
+    bd_negativo: bool,
     nombre_archivo_seguro: str,
     fecha_archivo: str,
 ) -> GeneratedArtifact:
@@ -763,6 +775,7 @@ def _single_page_spirometry_artifact(
         broncodilatador_positivo,
         dx_epoc,
         dx_asma_bronquial,
+        bd_negativo,
     )
     agregar_firma(doc, as_footer=True)
 
@@ -815,6 +828,7 @@ def build_reports_for_encounter(encounter, *, include_mutual=None) -> list[Gener
     grado_obst = (getattr(result, "obstruction_grade", "") or "Leve").strip().lower()
     grado_rest = (getattr(result, "restriction_grade", "") or "Leve").strip().lower()
     broncodilatador_positivo = bool(getattr(result, "bronchodilator_positive", False))
+    bd_negativo = bool(getattr(result, "bronchodilator_negative", False))
     dx_epoc = bool(getattr(result, "dx_epoc", False))
     dx_asma_bronquial = bool(getattr(result, "dx_asma_bronquial", False))
     informe = construir_informe_espirometria(patron, grado_obst, grado_rest)
@@ -853,6 +867,7 @@ def build_reports_for_encounter(encounter, *, include_mutual=None) -> list[Gener
                 broncodilatador_positivo=broncodilatador_positivo,
                 dx_epoc=dx_epoc,
                 dx_asma_bronquial=dx_asma_bronquial,
+                bd_negativo=bd_negativo,
                 nombre_archivo_seguro=nombre_archivo_seguro,
                 fecha_archivo=fecha_archivo,
             )
@@ -878,6 +893,7 @@ def build_reports_for_encounter(encounter, *, include_mutual=None) -> list[Gener
         broncodilatador_positivo,
         dx_epoc,
         dx_asma_bronquial,
+        bd_negativo,
     )
 
     walk_rows = build_walk_measurement_rows(vital, walk)

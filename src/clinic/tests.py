@@ -3128,6 +3128,79 @@ class PrintReportViewTests(TestCase):
         self.assertEqual(self.client.post(edit_url, form_data).status_code, 302)
         self.assertNotContains(self.client.get(print_url), label)
 
+    def test_bd_negative_edit_controls_first_page_and_clears_positive_bronchodilator(self):
+        grant_clinic_permissions(self.user, "manage_agenda")
+        edit_url = reverse("clinic:encounter_edit", args=[self.encounter.pk])
+        print_url = reverse("clinic:encounter_print", args=[self.encounter.pk])
+        daily_url = reverse("clinic:daily_print")
+        label = "<strong>BD: NEGATIVO</strong>"
+        form_data = {
+            "patient_name": self.patient.full_name,
+            "patient_dni": self.patient.dni,
+            "study_type": self.encounter.study_type,
+            "coverage_type": self.encounter.coverage_type,
+            "respiratory_result": "N",
+            "so2_rest": 88,
+            "fc_rest": 64,
+        }
+
+        result = self.encounter.spirometry_result
+        result.bronchodilator_positive = True
+        result.save(update_fields=["bronchodilator_positive", "updated_at"])
+
+        self.assertContains(self.client.get(edit_url), label)
+        self.assertNotContains(self.client.get(print_url), label)
+        self.assertEqual(
+            self.client.post(
+                edit_url,
+                {
+                    **form_data,
+                    "bronchodilator_positive": "on",
+                    "bronchodilator_negative": "on",
+                },
+            ).status_code,
+            302,
+        )
+        result.refresh_from_db()
+        self.assertTrue(result.bronchodilator_negative)
+        self.assertFalse(result.bronchodilator_positive)
+        self.assertTrue(self.client.get(edit_url).context["form"]["bronchodilator_negative"].value())
+
+        with patch("clinic.views.timezone.localdate", return_value=self.encounter.encounter_date):
+            daily_response = self.client.get(daily_url)
+        for response in (self.client.get(print_url), daily_response):
+            self.assertContains(response, label, count=1)
+            html = response.content.decode()
+            self.assertLess(html.index("SO2: 88%"), html.index(label))
+            self.assertNotIn("Broncodilatador Positivo", html)
+
+        report = Document(BytesIO(build_reports_for_encounter(self.encounter)[0].bytes_content))
+        report_text = "\n".join(paragraph.text for paragraph in report.paragraphs)
+        bd_line = next(paragraph for paragraph in report.paragraphs if paragraph.text == "BD: NEGATIVO")
+        self.assertTrue(bd_line.runs[0].bold)
+        self.assertNotIn("Broncodilatador Positivo", report_text)
+
+        self.assertEqual(
+            self.client.post(
+                edit_url,
+                {
+                    **form_data,
+                    "bronchodilator_positive": "on",
+                    "bronchodilator_negative": "on",
+                },
+            ).status_code,
+            302,
+        )
+        result.refresh_from_db()
+        self.assertTrue(result.bronchodilator_positive)
+        self.assertFalse(result.bronchodilator_negative)
+        positive_print = self.client.get(print_url)
+        self.assertContains(positive_print, "Broncodilatador Positivo")
+        self.assertNotContains(positive_print, label)
+
+        self.assertEqual(self.client.post(edit_url, form_data).status_code, 302)
+        self.assertNotContains(self.client.get(print_url), label)
+
     def test_spirometry_only_never_adds_walk_page(self):
         self.encounter.study_type = StudyType.ESPIROMETRIA
         self.encounter.save(update_fields=["study_type", "updated_at"])

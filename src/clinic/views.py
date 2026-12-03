@@ -1773,9 +1773,12 @@ def save_quick_encounter(
     result.bronchodilator_positive = bool(form.cleaned_data.get("bronchodilator_positive"))
     result_fields = ["bronchodilator_positive", "updated_at"]
     if not is_new:
+        result.bronchodilator_negative = bool(form.cleaned_data.get("bronchodilator_negative"))
+        if result.bronchodilator_negative:
+            result.bronchodilator_positive = False
         result.dx_epoc = form.cleaned_data["dx_epoc"]
         result.dx_asma_bronquial = form.cleaned_data["dx_asma_bronquial"]
-        result_fields.extend(["dx_epoc", "dx_asma_bronquial"])
+        result_fields.extend(["bronchodilator_negative", "dx_epoc", "dx_asma_bronquial"])
     result.save(update_fields=result_fields)
     record_encounter_event(
         encounter,
@@ -3445,6 +3448,7 @@ def build_print_context_for_encounter(encounter):
         "report_text": informe,
         "is_normal": patron == "Normal",
         "bronchodilator_positive": broncodilatador_positivo,
+        "bronchodilator_negative": bool(getattr(result, "bronchodilator_negative", False)),
         "dx_epoc": dx_epoc,
         "dx_asma_bronquial": dx_asma_bronquial,
         "pattern": patron,
@@ -5642,7 +5646,13 @@ def encounter_edit(request, pk):
     current_result = get_result_code_from_encounter(encounter)
 
     if request.method == "POST":
-        form = QuickEncounterForm(request.POST)
+        form = QuickEncounterForm(
+            request.POST,
+            initial={
+                "bronchodilator_positive": bool(getattr(spirometry, "bronchodilator_positive", False)),
+                "bronchodilator_negative": bool(getattr(spirometry, "bronchodilator_negative", False)),
+            },
+        )
         if form.is_valid():
             try:
                 save_quick_encounter(form, request.user, encounter=encounter)
@@ -5673,6 +5683,7 @@ def encounter_edit(request, pk):
                 "borg_final": getattr(walk, "borg_final", 1),
                 "respiratory_result": current_result,
                 "bronchodilator_positive": bool(getattr(spirometry, "bronchodilator_positive", False)),
+                "bronchodilator_negative": bool(getattr(spirometry, "bronchodilator_negative", False)),
                 "dx_epoc": bool(getattr(spirometry, "dx_epoc", False)),
                 "dx_asma_bronquial": bool(getattr(spirometry, "dx_asma_bronquial", False)),
                 "medical_control_today": encounter.medical_control_today,
@@ -6278,7 +6289,11 @@ def doctor_review_detail(request, pk):
             spirometry_result = apply_result_code_to_spirometry(encounter, result_code)
             if can_edit_bronchodilator:
                 spirometry_result.bronchodilator_positive = bool(form.cleaned_data.get("bronchodilator_positive"))
-                spirometry_result.save(update_fields=["bronchodilator_positive", "updated_at"])
+                result_fields = ["bronchodilator_positive", "updated_at"]
+                if spirometry_result.bronchodilator_positive:
+                    spirometry_result.bronchodilator_negative = False
+                    result_fields.append("bronchodilator_negative")
+                spirometry_result.save(update_fields=result_fields)
             previous_attendance_label = get_attendance_label(encounter)
             encounter.attended = True
             if encounter.attended_at is None:

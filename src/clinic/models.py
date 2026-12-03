@@ -334,6 +334,7 @@ class SpirometryResult(TimeStampedModel):
         blank=True,
     )
     bronchodilator_positive = models.BooleanField("Broncodilatador positivo", default=False)
+    bronchodilator_negative = models.BooleanField("BD: NEGATIVO", default=False)
     dx_epoc = models.BooleanField("DX: EPOC", default=False)
     dx_asma_bronquial = models.BooleanField("DX: ASMA BRONQUIAL", default=False)
     suggested_bronchodilator_positive = models.BooleanField(

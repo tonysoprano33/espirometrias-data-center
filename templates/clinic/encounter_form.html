@@ -352,6 +352,13 @@
                         </span>
                     </label>
                     {% if edit_mode %}
+                    <label class="toggle-card primary" for="{{ form.bronchodilator_negative.id_for_label }}">
+                        {{ form.bronchodilator_negative }}
+                        <span class="toggle-copy">
+                            <strong>BD: NEGATIVO</strong>
+                            <span>Imprime literalmente “BD: NEGATIVO” debajo de los signos vitales.</span>
+                        </span>
+                    </label>
                     <label class="toggle-card primary" for="{{ form.dx_epoc.id_for_label }}">
                         {{ form.dx_epoc }}
                         <span class="toggle-copy">
@@ -390,6 +397,7 @@
                     </label>
                 </div>
                 {% if form.bronchodilator_positive.errors %}<div class="field-error">{{ form.bronchodilator_positive.errors|join:", " }}</div>{% endif %}
+                {% if form.bronchodilator_negative.errors %}<div class="field-error">{{ form.bronchodilator_negative.errors|join:", " }}</div>{% endif %}
                 {% if form.dx_epoc.errors %}<div class="field-error">{{ form.dx_epoc.errors|join:", " }}</div>{% endif %}
                 {% if form.dx_asma_bronquial.errors %}<div class="field-error">{{ form.dx_asma_bronquial.errors|join:", " }}</div>{% endif %}
                 {% if form.attended.errors %}<div class="field-error">{{ form.attended.errors|join:", " }}</div>{% endif %}

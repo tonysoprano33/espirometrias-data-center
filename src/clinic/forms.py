@@ -305,6 +305,7 @@ class QuickEncounterForm(forms.Form):
     )
     respiratory_result = forms.CharField(label="Resultado", required=False, max_length=24)
     bronchodilator_positive = forms.BooleanField(label="Broncodilatador positivo", required=False, initial=False)
+    bronchodilator_negative = forms.BooleanField(label="BD: NEGATIVO", required=False, initial=False)
     dx_epoc = forms.BooleanField(label="DX: EPOC", required=False, initial=False)
     dx_asma_bronquial = forms.BooleanField(label="DX: ASMA BRONQUIAL", required=False, initial=False)
     medical_control_today = forms.BooleanField(label="Control medico hoy", required=False, initial=False)
@@ -342,11 +343,12 @@ class QuickEncounterForm(forms.Form):
             }
         )
         self.fields["bronchodilator_positive"].widget.attrs.update({"data-nav": "17"})
-        self.fields["dx_epoc"].widget.attrs.update({"data-nav": "18"})
-        self.fields["dx_asma_bronquial"].widget.attrs.update({"data-nav": "19"})
-        self.fields["medical_control_today"].widget.attrs.update({"data-nav": "20"})
-        self.fields["attended"].widget.attrs.update({"data-nav": "21"})
-        self.fields["no_show"].widget.attrs.update({"data-nav": "22"})
+        self.fields["bronchodilator_negative"].widget.attrs.update({"data-nav": "18"})
+        self.fields["dx_epoc"].widget.attrs.update({"data-nav": "19"})
+        self.fields["dx_asma_bronquial"].widget.attrs.update({"data-nav": "20"})
+        self.fields["medical_control_today"].widget.attrs.update({"data-nav": "21"})
+        self.fields["attended"].widget.attrs.update({"data-nav": "22"})
+        self.fields["no_show"].widget.attrs.update({"data-nav": "23"})
 
     def clean_respiratory_result(self):
         value = self.cleaned_data.get("respiratory_result", "")
@@ -362,6 +364,15 @@ class QuickEncounterForm(forms.Form):
 
     def clean(self):
         cleaned_data = super().clean()
+        if cleaned_data.get("bronchodilator_negative") and cleaned_data.get("bronchodilator_positive"):
+            initial_negative = bool(self.initial.get("bronchodilator_negative"))
+            initial_positive = bool(self.initial.get("bronchodilator_positive"))
+            if cleaned_data["bronchodilator_negative"] != initial_negative:
+                cleaned_data["bronchodilator_positive"] = False
+            elif cleaned_data["bronchodilator_positive"] != initial_positive:
+                cleaned_data["bronchodilator_negative"] = False
+            else:
+                cleaned_data["bronchodilator_positive"] = False
         attended = bool(cleaned_data.get("attended"))
         no_show = bool(cleaned_data.get("no_show"))
         if attended and no_show:
