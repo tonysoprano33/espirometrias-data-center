@@ -10,12 +10,16 @@
         registered[url] = true;
 
         var timer = null;
+        var idleTimer = null;
         var request = null;
         var failures = 0;
         var lastRequestStarted = 0;
         var active = false;
         var pagePresent = true;
         var stopped = false;
+        var idle = false;
+        var continuous = false;
+        var lastActivity = Date.now();
         var firstDelay = options.initialDelay === undefined ? options.interval : options.initialDelay;
         var destination = document.createElement("a");
         destination.href = url;
@@ -38,6 +42,10 @@
         function pause() {
             active = false;
             clearTimer();
+            if (idleTimer !== null) {
+                window.clearTimeout(idleTimer);
+                idleTimer = null;
+            }
             if (request !== null) {
                 var pending = request;
                 request = null;
@@ -46,19 +54,71 @@
             }
         }
 
-        function refresh() {
-            if (!active) return;
-            if (options.onResume) options.onResume();
-            if (request === null) schedule(0);
+        function canRun() {
+            return !stopped && pagePresent && document.visibilityState !== "hidden" && !document.hidden;
         }
 
         function syncVisibility(delay) {
-            if (stopped || !pagePresent || document.visibilityState === "hidden" || document.hidden) {
+            if (!canRun() || idle) {
                 pause();
             } else if (!active) {
                 active = true;
                 schedule(delay);
+                scheduleIdleCheck();
             }
+        }
+
+        function setIdle(value) {
+            if (idle === value) return;
+            idle = value;
+            if (options.onIdleChange) options.onIdleChange(idle);
+        }
+
+        function idleTimeRemaining() {
+            return options.idleAfter - (Date.now() - lastActivity);
+        }
+
+        function checkIdle() {
+            if (!options.idleAfter || continuous || idleTimeRemaining() > 0) return false;
+            setIdle(true);
+            pause();
+            return true;
+        }
+
+        function scheduleIdleCheck() {
+            if (!options.idleAfter || continuous || idleTimer !== null) return;
+            idleTimer = window.setTimeout(function () {
+                idleTimer = null;
+                if (active && !checkIdle()) scheduleIdleCheck();
+            }, Math.max(0, idleTimeRemaining()));
+        }
+
+        function recordActivity() {
+            if (!canRun()) return;
+            lastActivity = Date.now();
+            if (idle) {
+                setIdle(false);
+                resume();
+            }
+            if (active) scheduleIdleCheck();
+        }
+
+        function refresh() {
+            if (!canRun()) return;
+            var wasIdle = idle;
+            recordActivity();
+            if (wasIdle || !active) return;
+            if (options.onResume) options.onResume();
+            if (request === null) schedule(0);
+        }
+
+        function setContinuous(value) {
+            continuous = value;
+            if (continuous && idleTimer !== null) {
+                window.clearTimeout(idleTimer);
+                idleTimer = null;
+            }
+            recordActivity();
         }
 
         function poll() {
@@ -67,6 +127,7 @@
                 pause();
                 return;
             }
+            if (checkIdle()) return;
 
             var xhr = new XMLHttpRequest();
             request = xhr;
@@ -115,7 +176,11 @@
         }
 
         function resume() {
-            if (!active && options.onResume) options.onResume();
+            if (canRun() && !active) {
+                lastActivity = Date.now();
+                setIdle(false);
+                if (options.onResume) options.onResume();
+            }
             syncVisibility(0);
         }
 
@@ -129,14 +194,24 @@
             resume();
         });
         if (options.refreshOnFocus) {
-            window.addEventListener("focus", function () {
-                if (lastRequestStarted && failures === 0 && Date.now() - lastRequestStarted >= options.interval) {
+            window.addEventListener("focus", function (event) {
+                if (!event.isTrusted) return;
+                if (idle || (lastRequestStarted && failures === 0 && Date.now() - lastRequestStarted >= options.interval)) {
                     refresh();
+                } else {
+                    recordActivity();
                 }
             });
         }
+        if (options.idleAfter) {
+            ["pointermove", "pointerdown", "wheel", "keydown"].forEach(function (eventName) {
+                document.addEventListener(eventName, function (event) {
+                    if (event.isTrusted) recordActivity();
+                }, { passive: true });
+            });
+        }
         syncVisibility(firstDelay);
-        return refresh;
+        return { refresh: refresh, setContinuous: setContinuous };
     }
 
     window.EspiroPolling = { start: start };

@@ -1028,7 +1028,11 @@
                 {% endif %}
             </p>
             <div class="review-queue-live" data-queue-live style="display:none;"></div>
-            <button class="button small alt" type="button" data-refresh-review-queue hidden>Actualizar cola</button>
+            <div data-review-queue-controls hidden>
+                <button class="button small alt" type="button" data-refresh-review-queue>Actualizar cola</button>
+                <label><input type="checkbox" autocomplete="off" data-review-queue-continuous> Mantener cola en vivo</label>
+                <p class="muted" data-review-queue-idle role="status" hidden>Cola en pausa por inactividad.</p>
+            </div>
         </div>
         <div class="review-queue-actions-bar">
             <div class="review-navigation-row">
@@ -1339,7 +1343,10 @@
         var queueSubtitle = document.querySelector("[data-queue-subtitle]");
         var queueTotalNode = document.querySelector("[data-queue-total]");
         var queueLiveNode = document.querySelector("[data-queue-live]");
+        var queueControls = document.querySelector("[data-review-queue-controls]");
         var queueRefreshButton = document.querySelector("[data-refresh-review-queue]");
+        var queueContinuous = document.querySelector("[data-review-queue-continuous]");
+        var queueIdleNote = document.querySelector("[data-review-queue-idle]");
         var previousReviewLink = document.querySelector("[data-prev-review-link]");
         var previousReviewCaption = document.querySelector("[data-prev-review-caption]");
         var nextReviewLink = document.querySelector("[data-next-review-link]");
@@ -1527,19 +1534,28 @@
                 });
             }
             if (window.EspiroPolling) {
-                var refreshReviewQueue = window.EspiroPolling.start({
+                var reviewPoller = window.EspiroPolling.start({
                     url: reviewQueueNode.getAttribute("data-queue-endpoint"),
                     interval: reviewQueueInterval,
+                    idleAfter: 300000,
                     onData: applyReviewQueue,
                     onResume: resetReviewQueueDelay,
+                    onIdleChange: function (idle) {
+                        if (queueIdleNote) queueIdleNote.hidden = !idle;
+                    },
                     onStop: function () {
                         if (queueRefreshButton) queueRefreshButton.disabled = true;
+                        if (queueContinuous) queueContinuous.disabled = true;
                     },
                     refreshOnFocus: true
                 });
-                if (queueRefreshButton && refreshReviewQueue) {
-                    queueRefreshButton.hidden = false;
-                    queueRefreshButton.addEventListener("click", refreshReviewQueue);
+                if (reviewPoller && queueControls) {
+                    queueControls.hidden = false;
+                    queueRefreshButton.addEventListener("click", reviewPoller.refresh);
+                    queueContinuous.addEventListener("change", function () {
+                        reviewPoller.setContinuous(this.checked);
+                    });
+                    if (queueContinuous.checked) reviewPoller.setContinuous(true);
                 }
             }
         }

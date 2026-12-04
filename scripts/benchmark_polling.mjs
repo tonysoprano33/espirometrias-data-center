@@ -13,9 +13,15 @@ const routes = {
         template: "doctor_review_detail",
         before: ["        function pollReviewQueue()", "        function syncDoctorResultState()"],
         after: ["        function resetReviewQueueDelay(", "        function syncDoctorResultState()"],
-        context: '<div data-queue-endpoint="/state"></div><button data-refresh-review-queue hidden>Actualizar cola</button>' +
+        context: '<div data-queue-endpoint="/state"></div><div data-review-queue-controls hidden>' +
+            '<button data-refresh-review-queue>Actualizar cola</button>' +
+            '<label><input type="checkbox" data-review-queue-continuous> Mantener cola en vivo</label>' +
+            '<p data-review-queue-idle hidden>Cola en pausa por inactividad.</p></div>' +
             '<script>var reviewQueueNode = document.querySelector("div"), queueLiveNode = null;' +
+            'var queueControls = document.querySelector("[data-review-queue-controls]");' +
             'var queueRefreshButton = document.querySelector("[data-refresh-review-queue]");' +
+            'var queueContinuous = document.querySelector("[data-review-queue-continuous]");' +
+            'var queueIdleNote = document.querySelector("[data-review-queue-idle]");' +
             'var knownPendingIds = []; function parsePendingIds() { return []; }' +
             'var reviewQueueInterval = 60000, maxReviewQueueInterval = 300000;' +
             'var nextReviewQueueDelay = reviewQueueInterval, lastReviewQueueState = null;' +
@@ -112,6 +118,11 @@ async function verifyLifecycle() {
     const { page, name } = await open("review", "after", "lifecycle", true, true);
     const errors = [];
     page.on("pageerror", error => errors.push(error));
+    await page.evaluate(() => {
+        const checkbox = document.querySelector("[data-review-queue-continuous]");
+        checkbox.checked = true;
+        checkbox.dispatchEvent(new Event("change"));
+    });
     await page.clock.runFor(600000);
     assert.equal(count(name), 0, "no hidden request");
 
@@ -168,6 +179,7 @@ async function verifyLifecycle() {
 
 async function verifyStableQueue() {
     const { page, name } = await open("review", "after", "adaptive", false, true);
+    await page.locator("[data-review-queue-continuous]").check();
     // Keep margin on both sides of the expected boundary for request completion time.
     async function expectNextAfter(duration, previous) {
         await page.clock.runFor(duration - 2000);
@@ -193,6 +205,47 @@ async function verifyStableQueue() {
     console.log("Stable queue OK: 60/120/240/300 s, manual refresh and prompt cadence restored on change.");
 }
 
+async function verifyVisibleIdle() {
+    const { page, name } = await open("review", "after", "idle", false, true);
+    for (const [delay, expected] of [[60500, 1], [60000, 2], [120000, 3]]) {
+        await page.clock.runFor(delay);
+        await waitForCount(name, expected);
+        await sleep(50);
+    }
+    await page.clock.runFor(61000);
+    assert(await page.locator("[data-review-queue-idle]").isVisible());
+    assert.equal(count(name), 3);
+    await page.evaluate(() => document.dispatchEvent(new PointerEvent("pointermove")));
+    await page.clock.runFor(900000);
+    assert.equal(count(name), 3, "visible idle does not poll or count synthetic movement");
+
+    await page.mouse.move(30, 60);
+    await page.clock.runFor(100);
+    await waitForCount(name, 4);
+    assert(!(await page.locator("[data-review-queue-idle]").isVisible()));
+    console.log("Visible idle OK: 5 min cutoff, no calls during 15 min simulated, trusted movement resumes.");
+}
+
+async function verifyOfflineRecovery() {
+    const { page, name } = await open("review", "after", "offline", true, true);
+    const context = page.context();
+    await context.setOffline(true);
+    const failed = page.waitForEvent("requestfailed", { predicate: request => request.url().endsWith("/state") });
+    await page.evaluate(() => window.setPollerHidden(false));
+    await page.clock.runFor(50);
+    await failed;
+    await sleep(100);
+    assert.equal(count(name), 0, "offline attempt never reached the server");
+
+    await context.setOffline(false);
+    await page.clock.runFor(119000);
+    assert.equal(count(name), 0, "no retry before the 120 s backoff");
+    await page.clock.runFor(1000);
+    await waitForCount(name, 1);
+    await page.waitForFunction(() => window.lastQueueTotal === 1);
+    console.log("Offline recovery OK: error reached the browser, no HTTP until backoff, queue restored.");
+}
+
 async function measureIdle(seconds) {
     const windows = await Promise.all(Object.keys(routes).flatMap(screen =>
         ["before", "after"].flatMap(version => [
@@ -202,6 +255,13 @@ async function measureIdle(seconds) {
             open(screen, version, "background-tab", true),
         ])
     ));
+    const live = await open("review", "after", "continuous", false);
+    await live.page.evaluate(() => {
+        const checkbox = document.querySelector("[data-review-queue-continuous]");
+        checkbox.checked = true;
+        checkbox.dispatchEvent(new Event("change"));
+    });
+    windows.push(live);
     const started = performance.now();
     console.log("Real idle measurement started for " + seconds + " seconds.");
     await sleep(seconds * 1000);
@@ -226,6 +286,8 @@ try {
     else {
         await verifyLifecycle();
         await verifyStableQueue();
+        await verifyVisibleIdle();
+        await verifyOfflineRecovery();
     }
 } finally {
     await browser.close();
