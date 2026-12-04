@@ -12,10 +12,13 @@ const routes = {
     review: {
         template: "doctor_review_detail",
         before: ["        function pollReviewQueue()", "        function syncDoctorResultState()"],
-        after: ["        function applyReviewQueue(", "        function syncDoctorResultState()"],
-        context: '<div data-queue-endpoint="/state"></div>' +
+        after: ["        function resetReviewQueueDelay(", "        function syncDoctorResultState()"],
+        context: '<div data-queue-endpoint="/state"></div><button data-refresh-review-queue hidden>Actualizar cola</button>' +
             '<script>var reviewQueueNode = document.querySelector("div"), queueLiveNode = null;' +
+            'var queueRefreshButton = document.querySelector("[data-refresh-review-queue]");' +
             'var knownPendingIds = []; function parsePendingIds() { return []; }' +
+            'var reviewQueueInterval = 60000, maxReviewQueueInterval = 300000;' +
+            'var nextReviewQueueDelay = reviewQueueInterval, lastReviewQueueState = null;' +
             'function updateQueueNavigation(data) { window.lastQueueTotal = data.pending_total; }' +
             'function setQueueLiveMessage() {}</script>',
     },
@@ -69,10 +72,11 @@ const server = createServer(async (req, res) => {
     const sample = records.get(group) || [];
     sample.push(performance.now());
     records.set(group, sample);
-    const { delay = 0, status = 200 } = behavior.get(group) || {};
+    const { delay = 0, status = 200, changed = false } = behavior.get(group) || {};
     if (delay) await sleep(delay);
     res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "private, no-store" });
-    res.end(JSON.stringify({ ok: true, pending_total: sample.length, pending_ids: [1], rows: [{ encounter_id: 1 }] }));
+    const total = group.endsWith("/lifecycle") ? sample.length : (changed ? 2 : 1);
+    res.end(JSON.stringify({ ok: true, pending_total: total, pending_ids: [1], rows: [{ encounter_id: 1 }] }));
 });
 
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
@@ -120,7 +124,7 @@ async function verifyLifecycle() {
         window.EspiroPolling.start({ url: "/state", interval: 1, onData() {} });
         window.setPollerHidden(false);
     });
-    await page.clock.runFor(60000);
+    await page.clock.runFor(10000);
     assert.equal(count(name), 1, "no overlap while first response is pending");
     await page.evaluate(() => window.setPollerHidden(true));
     await page.clock.runFor(600000);
@@ -157,8 +161,36 @@ async function verifyLifecycle() {
     await sleep(100);
     await page.clock.runFor(900000);
     assert.equal(count(name), 6, "403 stops polling");
+    assert(await page.locator("[data-refresh-review-queue]").isDisabled());
     assert.equal(errors.length, 0);
     console.log("Lifecycle OK: hidden, resume, dedupe, overlap, abort, 503 backoff, recovery, pagehide, pageshow, 403.");
+}
+
+async function verifyStableQueue() {
+    const { page, name } = await open("review", "after", "adaptive", false, true);
+    // Keep margin on both sides of the expected boundary for request completion time.
+    async function expectNextAfter(duration, previous) {
+        await page.clock.runFor(duration - 2000);
+        assert.equal(count(name), previous, "no early poll");
+        await page.clock.runFor(2300);
+        await waitForCount(name, previous + 1);
+        await sleep(50);
+    }
+    await expectNextAfter(60000, 0);
+    await expectNextAfter(60000, 1);
+    await expectNextAfter(120000, 2);
+    await expectNextAfter(240000, 3);
+    await expectNextAfter(300000, 4);
+    behavior.set(name, { changed: true });
+    await expectNextAfter(300000, 5);
+    await page.waitForFunction(() => window.lastQueueTotal === 2);
+    await expectNextAfter(60000, 6);
+    behavior.delete(name);
+    await page.evaluate(() => document.querySelector("[data-refresh-review-queue]").click());
+    await page.clock.runFor(100);
+    await waitForCount(name, 8);
+    await page.waitForFunction(() => window.lastQueueTotal === 1);
+    console.log("Stable queue OK: 60/120/240/300 s, manual refresh and prompt cadence restored on change.");
 }
 
 async function measureIdle(seconds) {
@@ -191,7 +223,10 @@ async function measureIdle(seconds) {
 try {
     const seconds = Number(process.argv[2] || 0);
     if (seconds > 0) await measureIdle(seconds);
-    else await verifyLifecycle();
+    else {
+        await verifyLifecycle();
+        await verifyStableQueue();
+    }
 } finally {
     await browser.close();
     server.closeAllConnections();

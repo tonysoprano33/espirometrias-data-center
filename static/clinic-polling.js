@@ -12,6 +12,7 @@
         var timer = null;
         var request = null;
         var failures = 0;
+        var lastRequestStarted = 0;
         var active = false;
         var pagePresent = true;
         var stopped = false;
@@ -19,7 +20,15 @@
         var destination = document.createElement("a");
         destination.href = url;
 
+        function clearTimer() {
+            if (timer !== null) {
+                window.clearTimeout(timer);
+                timer = null;
+            }
+        }
+
         function schedule(delay) {
+            clearTimer();
             timer = window.setTimeout(function () {
                 timer = null;
                 poll();
@@ -28,16 +37,19 @@
 
         function pause() {
             active = false;
-            if (timer !== null) {
-                window.clearTimeout(timer);
-                timer = null;
-            }
+            clearTimer();
             if (request !== null) {
                 var pending = request;
                 request = null;
                 pending.onloadend = null;
                 pending.abort();
             }
+        }
+
+        function refresh() {
+            if (!active) return;
+            if (options.onResume) options.onResume();
+            if (request === null) schedule(0);
         }
 
         function syncVisibility(delay) {
@@ -58,6 +70,7 @@
 
             var xhr = new XMLHttpRequest();
             request = xhr;
+            lastRequestStarted = Date.now();
             xhr.open("GET", url, true);
             xhr.timeout = 20000;
             xhr.setRequestHeader("X-Requested-With", "XMLHttpRequest");
@@ -71,6 +84,7 @@
                         xhr.status === 401 || xhr.status === 403 || xhr.status === 404) {
                     stopped = true;
                     pause();
+                    if (options.onStop) options.onStop();
                     return;
                 }
 
@@ -80,29 +94,49 @@
                         payload = JSON.parse(xhr.responseText);
                     } catch (error) {}
                 }
-                if (payload && options.onData(payload) !== false) {
-                    failures = 0;
-                    schedule(options.interval);
-                } else {
-                    failures = Math.min(failures + 1, 6);
-                    schedule(Math.min(options.interval * Math.pow(2, failures), 300000));
+                var nextDelay = false;
+                try {
+                    if (payload) nextDelay = options.onData(payload);
+                } finally {
+                    scheduleNext(nextDelay);
                 }
             };
             xhr.send();
         }
 
-        document.addEventListener("visibilitychange", function () {
+        function scheduleNext(nextDelay) {
+            if (nextDelay !== false) {
+                failures = 0;
+                schedule(typeof nextDelay === "number" ? nextDelay : options.interval);
+            } else {
+                failures = Math.min(failures + 1, 6);
+                schedule(Math.min(options.interval * Math.pow(2, failures), 300000));
+            }
+        }
+
+        function resume() {
+            if (!active && options.onResume) options.onResume();
             syncVisibility(0);
-        });
+        }
+
+        document.addEventListener("visibilitychange", resume);
         window.addEventListener("pagehide", function () {
             pagePresent = false;
             pause();
         });
         window.addEventListener("pageshow", function () {
             pagePresent = true;
-            syncVisibility(0);
+            resume();
         });
+        if (options.refreshOnFocus) {
+            window.addEventListener("focus", function () {
+                if (lastRequestStarted && failures === 0 && Date.now() - lastRequestStarted >= options.interval) {
+                    refresh();
+                }
+            });
+        }
         syncVisibility(firstDelay);
+        return refresh;
     }
 
     window.EspiroPolling = { start: start };

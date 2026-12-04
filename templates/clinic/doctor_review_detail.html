@@ -1028,6 +1028,7 @@
                 {% endif %}
             </p>
             <div class="review-queue-live" data-queue-live style="display:none;"></div>
+            <button class="button small alt" type="button" data-refresh-review-queue hidden>Actualizar cola</button>
         </div>
         <div class="review-queue-actions-bar">
             <div class="review-navigation-row">
@@ -1338,12 +1339,17 @@
         var queueSubtitle = document.querySelector("[data-queue-subtitle]");
         var queueTotalNode = document.querySelector("[data-queue-total]");
         var queueLiveNode = document.querySelector("[data-queue-live]");
+        var queueRefreshButton = document.querySelector("[data-refresh-review-queue]");
         var previousReviewLink = document.querySelector("[data-prev-review-link]");
         var previousReviewCaption = document.querySelector("[data-prev-review-caption]");
         var nextReviewLink = document.querySelector("[data-next-review-link]");
         var nextReviewCaption = document.querySelector("[data-next-review-caption]");
         var nextReviewEmpty = document.querySelector("[data-next-review-empty]");
         var knownPendingIds = [];
+        var reviewQueueInterval = 60000;
+        var maxReviewQueueInterval = 300000;
+        var nextReviewQueueDelay = reviewQueueInterval;
+        var lastReviewQueueState = null;
 
         function parsePendingIds(rawValue) {
             return String(rawValue || "")
@@ -1483,8 +1489,21 @@
             }
         }
 
+        function resetReviewQueueDelay() {
+            lastReviewQueueState = null;
+            nextReviewQueueDelay = reviewQueueInterval;
+        }
+
         function applyReviewQueue(payload) {
             if (!payload.ok) return false;
+            var state = JSON.stringify(payload);
+            if (state === lastReviewQueueState) {
+                setQueueLiveMessage("");
+                nextReviewQueueDelay = Math.min(nextReviewQueueDelay * 2, maxReviewQueueInterval);
+                return nextReviewQueueDelay;
+            }
+            lastReviewQueueState = state;
+            nextReviewQueueDelay = reviewQueueInterval;
             var freshIds = (payload.pending_ids || []).map(function (value) { return String(value); });
             var hasNewPending = freshIds.some(function (value) { return knownPendingIds.indexOf(value) === -1; });
             updateQueueNavigation(payload);
@@ -1494,6 +1513,7 @@
                 setQueueLiveMessage("");
             }
             knownPendingIds = freshIds;
+            return nextReviewQueueDelay;
         }
 
         if (reviewQueueNode) {
@@ -1507,11 +1527,20 @@
                 });
             }
             if (window.EspiroPolling) {
-                window.EspiroPolling.start({
+                var refreshReviewQueue = window.EspiroPolling.start({
                     url: reviewQueueNode.getAttribute("data-queue-endpoint"),
-                    interval: 60000,
-                    onData: applyReviewQueue
+                    interval: reviewQueueInterval,
+                    onData: applyReviewQueue,
+                    onResume: resetReviewQueueDelay,
+                    onStop: function () {
+                        if (queueRefreshButton) queueRefreshButton.disabled = true;
+                    },
+                    refreshOnFocus: true
                 });
+                if (queueRefreshButton && refreshReviewQueue) {
+                    queueRefreshButton.hidden = false;
+                    queueRefreshButton.addEventListener("click", refreshReviewQueue);
+                }
             }
         }
 
