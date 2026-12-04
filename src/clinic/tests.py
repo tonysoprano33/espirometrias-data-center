@@ -22,6 +22,7 @@ from .models import Attachment, AttachmentKind, CoverageType, Encounter, Encount
 from .pdf_intake import (
     build_analysis_from_text,
     build_spirometry_analysis,
+    build_uploaded_pdf_analysis,
     snapshot_with_computed_age,
     extract_patient_snapshot_from_text,
     extract_spirometry_numbers_from_pdf,
@@ -29,6 +30,7 @@ from .pdf_intake import (
 )
 from .services import build_reports_for_encounter, build_walk_measurement_rows, construir_informe_espirometria, normalizar_medico
 from .views import (
+    build_doctor_review_queue,
     build_drapp_import_preview,
     build_operational_time_summary,
     build_pdf_preview_images,
@@ -621,6 +623,38 @@ class DashboardInlineUpdateTests(TestCase):
             updated_by=self.user,
         )
 
+    def test_agenda_state_shows_latest_reports_and_prohibits_caching(self):
+        for report_type, names in (
+            (ReportType.COMPLETO, ("complete-old.docx", "complete-new.docx")),
+            (ReportType.MUTUAL, ("mutual-old.docx", "mutual-new.docx")),
+            (ReportType.ESPIROMETRIA, ("spirometry.docx",)),
+        ):
+            for name in names:
+                attachment = Attachment.objects.create(
+                    encounter=self.encounter,
+                    file_kind=AttachmentKind.INFORME_DOCX,
+                    original_name=name,
+                    file=name,
+                )
+                GeneratedReport.objects.create(
+                    encounter=self.encounter,
+                    report_type=report_type,
+                    attachment=attachment,
+                )
+
+        with patch("clinic.views.timezone.localdate", return_value=self.encounter.encounter_date):
+            response = self.client.get(reverse("clinic:dashboard_rows_state"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("private", response.headers["Cache-Control"])
+        self.assertIn("no-store", response.headers["Cache-Control"])
+        row, = response.json()["rows"]
+        self.assertEqual(row["encounter_id"], self.encounter.pk)
+        self.assertTrue(row["has_generated_reports"])
+        self.assertEqual(row["latest_report_name"], "complete-new.docx")
+        self.assertEqual(row["complete_report_name"], "complete-new.docx")
+        self.assertEqual(row["mutual_report_name"], "mutual-new.docx")
+
     def test_inline_time_update_persists_and_returns_normalized_value(self):
         response = self.client.post(
             reverse("clinic:dashboard"),
@@ -917,7 +951,8 @@ class DashboardInlineUpdateTests(TestCase):
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
         self.assertIn('data-agenda-sync-notice', html)
-        self.assertIn('window.setInterval(pollRows, 15000)', html)
+        self.assertIn('/static/clinic-polling.js', html)
+        self.assertIn('interval: 15000', html)
         self.assertIn('espiro-agenda-scroll-y', html)
         self.assertIn('skipReorder: true, preserveViewport: true', html)
 
@@ -2215,6 +2250,52 @@ class DoctorReviewNavigationTests(TestCase):
         self.assertEqual(payload["next_encounter_id"], self.next_encounter.pk)
         self.assertEqual(payload["next_encounter_name"], "PACIENTE SIGUIENTE")
         self.assertEqual(payload["next_encounter_label"], "15:20 - PACIENTE SIGUIENTE")
+        self.assertIn("private", response.headers["Cache-Control"])
+        self.assertIn("no-store", response.headers["Cache-Control"])
+
+    def test_queue_only_fetches_pending_studies_with_pdf_or_photo(self):
+        self.next_encounter.attachments.update(file_kind=AttachmentKind.FOTO_RESULTADO)
+        omitted = Encounter.objects.create(
+            patient=self.done_patient,
+            encounter_date=self.today,
+            status=EncounterStatus.CARGADA,
+            attended=True,
+        )
+        Attachment.objects.create(
+            encounter=omitted,
+            file_kind=AttachmentKind.INFORME_PDF,
+            original_name="only-report.pdf",
+            file="encounters/test/only-report.pdf",
+        )
+        with self.assertNumQueries(1):
+            queue = build_doctor_review_queue(self.today, self.next_encounter)
+            self.assertEqual(
+                [row.pk for row in queue["pending_encounters"]],
+                [self.current_encounter.pk, self.next_encounter.pk],
+            )
+            self.assertEqual(queue["previous_encounter"].patient.full_name, self.current_patient.full_name)
+            self.assertEqual(queue["previous_encounter"].encounter_time, self.current_encounter.encounter_time)
+            self.assertIsNone(queue["next_encounter"])
+
+    def test_queue_state_rejects_authenticated_user_without_review_permission(self):
+        other_user = get_user_model().objects.create_user(username="without-review-permission")
+        self.client.force_login(other_user)
+        response = self.client.get(reverse("clinic:doctor_review_queue_state", args=[self.current_encounter.pk]))
+        self.assertEqual(response.status_code, 403)
+        self.assertNotContains(response, self.next_patient.full_name, status_code=403)
+
+    def test_review_search_preserves_global_counters_for_duplicate_encounters(self):
+        duplicate = Encounter.objects.create(
+            patient=self.current_patient,
+            encounter_date=self.today,
+            status=EncounterStatus.REVISADA,
+            attended=True,
+        )
+        SpirometryResult.objects.create(encounter=duplicate, respiratory_pattern="Normal")
+        response = self.client.get(reverse("clinic:doctor_review_list"), {"q": self.next_patient.full_name})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["review_counters"], {"pending": 1, "missing_pdf": 0, "done": 2})
+        self.assertEqual(response.context["page_obj"][0]["encounter"].pk, self.next_encounter.pk)
 
     def test_queue_decreases_only_after_saving_a_final_result(self):
         first_state = self.client.get(
@@ -2594,6 +2675,43 @@ class PdfPreviewCacheTests(SimpleTestCase):
 
 
 class SpirometryPdfParsingTests(SimpleTestCase):
+    def test_uploaded_scan_reuses_ocr_for_identity_and_labeled_post_values(self):
+        rows = [
+            ("Parametros", "LLN", "Teor.", "Best", "%Teor.", "Z-score", "PRE #1", "POST", "%Teor.", "%Cam"),
+            ("FEV1", "1,6", "2,5", "2,0", "80", "-1,1", "2,0", "2,30", "92", "15"),
+        ]
+        items = [
+            {"text": "Cod. paciente 90000001", "norm": "CODPACIENTE90000001", "x": 100, "y": 80},
+            *[
+                {"text": value, "norm": value.upper(), "x": 100 + column * 105, "y": 1400 + row * 30}
+                for row, values in enumerate(rows)
+                for column, value in enumerate(values)
+            ],
+        ]
+        with (
+            patch("clinic.pdf_intake.extract_pdf_text_content", return_value="") as read_text,
+            patch("clinic.pdf_intake.ocr_items_from_pdf", return_value=items) as read_scan,
+        ):
+            analysis = build_uploaded_pdf_analysis("scan.pdf", attachment_id=7)
+
+        read_text.assert_called_once_with("scan.pdf")
+        read_scan.assert_called_once_with("scan.pdf", attachment_id=7)
+        self.assertEqual(analysis["snapshot"]["patient_code"], "90000001")
+        self.assertEqual(analysis["values"]["fev1"]["post"], 2.3)
+        self.assertTrue(analysis["bronchodilator_positive"])
+
+    def test_uploaded_pdf_with_identity_and_measurements_needs_only_one_text_read(self):
+        text = "Cod. paciente 90000001\nFVC 2.50 3.20 1.80 56\nFEV1 1.80 2.60 1.00 38\nFEV1/FVC 70 81 55"
+        with (
+            patch("clinic.pdf_intake.extract_pdf_text_content", return_value=text) as read_text,
+            patch("clinic.pdf_intake.ocr_items_from_pdf") as read_scan,
+        ):
+            analysis = build_uploaded_pdf_analysis("vector.pdf")
+
+        read_text.assert_called_once_with("vector.pdf")
+        read_scan.assert_not_called()
+        self.assertEqual(analysis, build_analysis_from_text(text, source="server-pdf-text"))
+
     def test_low_lln_and_z_score_do_not_shift_best_or_post_columns(self):
         analysis = build_analysis_from_text(
             "%Teór. %Cam\n"

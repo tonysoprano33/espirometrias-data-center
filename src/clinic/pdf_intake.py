@@ -500,16 +500,21 @@ def spirometry_grade_from_percent(percent_value):
     return "S"
 
 
-def extract_spirometry_numbers_from_pdf(pdf_path: str, attachment_id: int | None = None):
-    text_values = extract_spirometry_numbers_from_text(extract_pdf_text_content(pdf_path))
-    enough_text_data = spirometry_values_are_plausible(text_values) and any(
-        text_values.get(key, {}).get("best") is not None or text_values.get(key, {}).get("percent") is not None
+def has_usable_spirometry_values(values: dict) -> bool:
+    return spirometry_values_are_plausible(values) and any(
+        values.get(key, {}).get("best") is not None or values.get(key, {}).get("percent") is not None
         for key in ["fvc", "fev1", "fev1_fvc"]
     )
-    if enough_text_data:
-        return text_values
 
-    items = ocr_items_from_pdf(pdf_path, attachment_id=attachment_id)
+
+def extract_spirometry_numbers_from_pdf(pdf_path: str, attachment_id: int | None = None):
+    text_values = extract_spirometry_numbers_from_text(extract_pdf_text_content(pdf_path))
+    if has_usable_spirometry_values(text_values):
+        return text_values
+    return extract_spirometry_numbers_from_ocr(ocr_items_from_pdf(pdf_path, attachment_id=attachment_id))
+
+
+def extract_spirometry_numbers_from_ocr(items):
     rows = {
         "fvc": row_items_for_parameter(items, "FVC"),
         "fev1": row_items_for_parameter(items, "FEV1"),
@@ -1035,10 +1040,16 @@ def extract_patient_snapshot_from_text(raw_text: str):
 
 def extract_patient_snapshot_from_pdf(pdf_path: str, attachment_id: int | None = None):
     text_snapshot = extract_patient_snapshot_from_text(extract_pdf_text_content(pdf_path))
-    if text_snapshot and any(text_snapshot.get(key) for key in ["patient_code", "dni", "full_name"]):
+    if snapshot_has_identity(text_snapshot):
         return text_snapshot
+    return extract_patient_snapshot_from_ocr(ocr_items_from_pdf(pdf_path, attachment_id=attachment_id))
 
-    items = ocr_items_from_pdf(pdf_path, attachment_id=attachment_id)
+
+def snapshot_has_identity(snapshot: dict) -> bool:
+    return any(snapshot.get(key) for key in ("patient_code", "dni", "full_name"))
+
+
+def extract_patient_snapshot_from_ocr(items):
     if not items:
         return {}
 
@@ -1176,9 +1187,6 @@ def build_analysis_from_text(raw_text: str, source: str = "text"):
     if not text:
         return {}
     values = extract_spirometry_numbers_from_text(text)
-    has_values = spirometry_values_are_plausible(values) and any(
-        values.get(key, {}).get("best") is not None or values.get(key, {}).get("percent") is not None for key in values
-    )
     snapshot = extract_patient_snapshot_from_text(text)
     analysis = {
         "source": source,
@@ -1186,8 +1194,32 @@ def build_analysis_from_text(raw_text: str, source: str = "text"):
         "snapshot": snapshot,
         "values": values,
     }
-    if has_values:
+    if has_usable_spirometry_values(values):
         analysis.update(build_spirometry_analysis(values))
+    return analysis
+
+
+def build_uploaded_pdf_analysis(pdf_path: str, attachment_id: int | None = None):
+    """Use the same text and OCR items for identity and spirometry in this upload."""
+    text = extract_pdf_text_content(pdf_path)
+    analysis = build_analysis_from_text(text, source="server-pdf-text") if text else {"source": "server-pdf-ocr"}
+    ocr_items = None
+
+    if not snapshot_has_identity(analysis.get("snapshot", {})):
+        ocr_items = ocr_items_from_pdf(pdf_path, attachment_id=attachment_id)
+        snapshot = extract_patient_snapshot_from_ocr(ocr_items)
+        if snapshot:
+            analysis["snapshot"] = snapshot
+
+    if not analysis.get("code"):
+        values = analysis.get("values", {})
+        if not has_usable_spirometry_values(values):
+            if ocr_items is None:
+                ocr_items = ocr_items_from_pdf(pdf_path, attachment_id=attachment_id)
+            values = extract_spirometry_numbers_from_ocr(ocr_items)
+        analysis.update(build_spirometry_analysis(values))
+        analysis["source"] = "server-pdf-ocr"
+
     return analysis
 
 

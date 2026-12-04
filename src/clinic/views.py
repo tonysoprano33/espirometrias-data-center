@@ -20,13 +20,15 @@ from django.core import signing
 from django.core.files.base import ContentFile
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, F, Max, OuterRef, Prefetch, Subquery
+from django.db.models import Count, Exists, F, Max, OuterRef, Prefetch, Subquery, Window
 from django.db.models import Q
+from django.db.models.functions import RowNumber
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from .forms import (
@@ -66,13 +68,11 @@ from .pdf_intake import (
     SPIROMETRY_ANALYSIS_VERSION,
     apply_snapshot_to_encounter_patient,
     build_analysis_from_browser_payload,
-    build_analysis_from_text,
     build_spirometry_suggestion_from_pdf,
+    build_uploaded_pdf_analysis,
     collapse_spaces,
-    extract_pdf_text_content,
     get_ocr_engine,
     ensure_pdf_preview_pages,
-    extract_patient_snapshot_from_pdf,
     ingest_pdf_attachment_into_patient,
     looks_like_profile_data,
     normalize_for_match,
@@ -316,24 +316,7 @@ def build_analysis_for_uploaded_result(attachment, analysis_payload_json: str = 
 
     if attachment.file_kind == AttachmentKind.PDF_RESULTADO:
         with local_field_file_path(attachment.file) as attachment_path:
-            extracted_text = extract_pdf_text_content(str(attachment_path))
-            analysis = (
-                build_analysis_from_text(extracted_text, source="server-pdf-text")
-                if extracted_text
-                else {"source": "server-pdf-ocr"}
-            )
-            snapshot = extract_patient_snapshot_from_pdf(str(attachment_path), attachment_id=attachment.pk)
-            if snapshot:
-                analysis["snapshot"] = snapshot
-            if not analysis.get("code"):
-                suggestion = build_spirometry_suggestion_from_pdf(
-                    str(attachment_path),
-                    attachment_id=attachment.pk,
-                )
-                if suggestion:
-                    analysis.update(suggestion)
-                    analysis["source"] = "server-pdf-ocr"
-            return analysis
+            return build_uploaded_pdf_analysis(str(attachment_path), attachment_id=attachment.pk)
     return {}
 
 
@@ -760,11 +743,17 @@ def get_doctor_review_done_statuses():
 
 
 def encounter_has_review_pdf(encounter) -> bool:
+    has_attachment = getattr(encounter, "review_has_result_attachment", None)
+    if has_attachment is not None:
+        return has_attachment
     return bool(get_latest_result_attachment(encounter))
 
 
-def encounter_is_pending_doctor_review(encounter) -> bool:
-    return encounter.attended and encounter_has_review_pdf(encounter) and encounter.status not in get_doctor_review_done_statuses()
+def review_result_attachments():
+    return Attachment.objects.filter(
+        encounter_id=OuterRef("pk"),
+        file_kind__in=[AttachmentKind.PDF_RESULTADO, AttachmentKind.FOTO_RESULTADO],
+    )
 
 
 def get_agenda_review_visual_state(encounter) -> str:
@@ -871,17 +860,13 @@ def build_review_vitals_context(encounter) -> dict:
 
 
 def build_doctor_review_queue(reference_date, current_encounter=None):
-    pending_encounters = []
-    queue_qs = (
+    pending_encounters = list(
         Encounter.objects.select_related("patient")
-        .prefetch_related("attachments")
-        .filter(encounter_date=reference_date)
+        .filter(Exists(review_result_attachments()), encounter_date=reference_date, attended=True)
+        .exclude(status__in=get_doctor_review_done_statuses())
+        .only("encounter_time", "patient__full_name")
         .order_by("attended_at", "encounter_time", "created_at")
     )
-
-    for encounter in queue_qs:
-        if encounter_is_pending_doctor_review(encounter):
-            pending_encounters.append(encounter)
 
     current_index = None
     if current_encounter is not None:
@@ -2064,8 +2049,10 @@ def _encounter_dedupe_rank(encounter):
     printable_ready, _ = get_report_readiness(encounter, ignore_attendance=True)
     vital = getattr(encounter, "vital_signs", None)
     result_code = get_result_code_from_encounter(encounter)
-    prefetched_reports = getattr(encounter, "_prefetched_objects_cache", {}).get("generated_reports")
-    has_reports = bool(prefetched_reports) if prefetched_reports is not None else encounter.generated_reports.exists()
+    has_reports = getattr(encounter, "dedupe_has_generated_report", None)
+    if has_reports is None:
+        prefetched_reports = getattr(encounter, "_prefetched_objects_cache", {}).get("generated_reports")
+        has_reports = bool(prefetched_reports) if prefetched_reports is not None else encounter.generated_reports.exists()
     status_rank = {
         EncounterStatus.ENTREGADA: 5,
         EncounterStatus.INFORME_GENERADO: 4,
@@ -3307,16 +3294,14 @@ def get_latest_coded_encounters_for_statistics():
 def get_encounter_inconsistencies(encounter):
     patient = encounter.patient
     vital = getattr(encounter, "vital_signs", None)
-    attachments = encounter.attachments.all() if hasattr(encounter, "attachments") else []
     flags = []
 
-    if encounter.study_type == "Espirometria":
-        result_attachment = next(
-            (item for item in attachments if item.file_kind in [AttachmentKind.PDF_RESULTADO, AttachmentKind.FOTO_RESULTADO]),
-            None,
-        )
-        if result_attachment and not (patient.dni or patient.patient_code or patient.birth_date):
-            flags.append("Resultado incompleto: faltan identificadores del paciente")
+    if (
+        encounter.study_type == StudyType.ESPIROMETRIA
+        and not (patient.dni or patient.patient_code or patient.birth_date)
+        and encounter_has_review_pdf(encounter)
+    ):
+        flags.append("Resultado incompleto: faltan identificadores del paciente")
 
     if vital:
         impossible_values = []
@@ -4057,9 +4042,41 @@ def dashboard(request):
 
 
 @login_required
+@never_cache
 def dashboard_rows_state(request):
     today = timezone.localdate()
-    encounters = get_agenda_encounters_queryset().filter(encounter_date=today).order_by("created_at")
+    # Row state exposes the latest report of each type, not report history.
+    latest_reports = (
+        GeneratedReport.objects.select_related("attachment")
+        .only("encounter_id", "report_type", "attachment__original_name")
+        .annotate(
+            latest_rank=Window(
+                RowNumber(),
+                partition_by=[F("encounter_id"), F("report_type")],
+                order_by=[F("created_at").desc(), F("pk").asc()],
+            )
+        )
+        .filter(latest_rank=1)
+        .order_by("-created_at", "pk")
+    )
+    encounters = (
+        Encounter.objects.filter(encounter_date=today)
+        .select_related("patient", "referring_physician", "vital_signs", "spirometry_result", "walk_test")
+        .only(
+            "encounter_date", "encounter_time", "study_type", "status", "coverage_type",
+            "attended", "attended_at", "no_show", "waiting_started_at",
+            "bronchodilator_administered_at", "medical_control_today",
+            "patient__full_name", "patient__dni", "patient__patient_code", "patient__birth_date",
+            "referring_physician__full_name",
+            "vital_signs__so2_rest", "vital_signs__fc_rest",
+            "vital_signs__so2_post", "vital_signs__fc_post",
+            "spirometry_result__respiratory_pattern", "spirometry_result__obstruction_grade",
+            "spirometry_result__restriction_grade", "walk_test__id",
+        )
+        .annotate(review_has_result_attachment=Exists(review_result_attachments()))
+        .prefetch_related(Prefetch("generated_reports", queryset=latest_reports))
+        .order_by("created_at")
+    )
     encounters = unique_encounters_by_patient_day(encounters)
     rows = get_row_state_payloads(encounters)
     return JsonResponse(
@@ -5744,8 +5761,19 @@ def doctor_review_list(request):
     counter_encounters = encounters
     if search_query:
         counter_encounters = unique_encounters_by_patient_day(
-            Encounter.objects.select_related("patient")
-            .prefetch_related("attachments")
+            Encounter.objects.select_related("patient", "spirometry_result", "vital_signs")
+            .only(
+                "encounter_date", "attended", "no_show", "status", "study_type",
+                "patient__dni", "patient__full_name",
+                "spirometry_result__respiratory_pattern", "spirometry_result__obstruction_grade",
+                "spirometry_result__restriction_grade",
+                "vital_signs__so2_rest", "vital_signs__fc_rest",
+                "vital_signs__so2_post", "vital_signs__fc_post",
+            )
+            .annotate(
+                review_has_result_attachment=Exists(review_result_attachments()),
+                dedupe_has_generated_report=Exists(GeneratedReport.objects.filter(encounter_id=OuterRef("pk"))),
+            )
             .order_by("-encounter_date", "-created_at")
         )
 
@@ -6391,8 +6419,9 @@ def doctor_review_detail(request, pk):
 
 @login_required
 @permission_required("clinic.review_medically", raise_exception=True)
+@never_cache
 def doctor_review_queue_state(request, pk):
-    encounter = get_object_or_404(Encounter, pk=pk)
+    encounter = get_object_or_404(Encounter.objects.only("encounter_date"), pk=pk)
     queue_info = build_doctor_review_queue(encounter.encounter_date, encounter)
     previous_encounter = queue_info["previous_encounter"]
     next_encounter = queue_info["next_encounter"]

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load clinic_extras %}
+{% load clinic_extras static %}
 
 {% block title %}Inicio | Clinica Espiro{% endblock %}
 
@@ -3840,6 +3840,7 @@
         window.espiroModernDashboardReady = true;
     })();
 </script>
+<script src="{% static 'clinic-polling.js' %}"></script>
 <script>
     (function () {
         var stateUrl = "{% url 'clinic:dashboard_rows_state' %}";
@@ -5112,41 +5113,23 @@
             }, 0);
         }
 
-        function pollRows() {
-            var xhr;
-            if (!window.XMLHttpRequest) return;
-            if (document.hidden) return;
-            xhr = new XMLHttpRequest();
-            xhr.open("GET", stateUrl + "?_=" + new Date().getTime(), true);
-            xhr.setRequestHeader("X-Requested-With", "XMLHttpRequest");
-            xhr.onreadystatechange = function () {
-                var payload;
-                var rows;
-                var i;
-                var row;
-                if (xhr.readyState !== 4 || xhr.status !== 200) return;
-                try {
-                    payload = JSON.parse(xhr.responseText || "{}");
-                } catch (error) {
-                    return;
-                }
-                rows = payload.rows || [];
-                if (!sameAgendaIds(renderedAgendaIds(), payloadAgendaIds(rows))) {
-                    if (hasPendingAgendaEdit()) {
-                        setAgendaSyncNotice(true);
-                        return;
-                    }
-                    setAgendaSyncNotice(false);
-                    refreshAgendaPreservingScroll();
+        function applyAgendaRows(payload) {
+            if (!Array.isArray(payload.rows)) return false;
+            var rows = payload.rows;
+            if (!sameAgendaIds(renderedAgendaIds(), payloadAgendaIds(rows))) {
+                if (hasPendingAgendaEdit()) {
+                    setAgendaSyncNotice(true);
                     return;
                 }
                 setAgendaSyncNotice(false);
-                for (i = 0; i < rows.length; i += 1) {
-                    row = findRowById(rows[i].encounter_id);
-                    updateRow(row, rows[i], { skipReorder: true, preserveViewport: true });
-                }
-            };
-            xhr.send(null);
+                refreshAgendaPreservingScroll();
+                return;
+            }
+            setAgendaSyncNotice(false);
+            for (var i = 0; i < rows.length; i += 1) {
+                var row = findRowById(rows[i].encounter_id);
+                updateRow(row, rows[i], { skipReorder: true, preserveViewport: true });
+            }
         }
 
         addEvent(document, "click", handleAttendanceClick, true);
@@ -5167,11 +5150,14 @@
         refreshAgendaAttendanceSummary();
         restoreAgendaScroll();
 
-        window.setInterval(pollRows, 15000);
-        window.setTimeout(pollRows, 3000);
-        addEvent(document, "visibilitychange", function () {
-            if (!document.hidden) pollRows();
-        });
+        if (window.EspiroPolling) {
+            window.EspiroPolling.start({
+                url: stateUrl,
+                interval: 15000,
+                initialDelay: 3000,
+                onData: applyAgendaRows
+            });
+        }
     })();
 </script>
 <script>

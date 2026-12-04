@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Revision del resultado | Clinica Espiro{% endblock %}
 
@@ -1317,6 +1318,7 @@
     </aside>
 </section>
 </div>
+<script src="{% static 'clinic-polling.js' %}"></script>
 <script>
     (function () {
         var resultInputs = document.querySelectorAll("[data-result-code]");
@@ -1481,36 +1483,17 @@
             }
         }
 
-        function pollReviewQueue() {
-            var endpoint = reviewQueueNode ? reviewQueueNode.getAttribute("data-queue-endpoint") : "";
-            var xhr;
-            if (!endpoint || !window.XMLHttpRequest) return;
-            if (document.hidden) return;
-            xhr = new XMLHttpRequest();
-            xhr.open("GET", endpoint, true);
-            xhr.setRequestHeader("X-Requested-With", "XMLHttpRequest");
-            xhr.onreadystatechange = function () {
-                var payload;
-                var freshIds;
-                var hasNewPending;
-                if (xhr.readyState !== 4 || xhr.status < 200 || xhr.status >= 300) return;
-                try {
-                    payload = JSON.parse(xhr.responseText || "{}");
-                } catch (error) {
-                    payload = {};
-                }
-                if (!payload.ok) return;
-                freshIds = (payload.pending_ids || []).map(function (value) { return String(value); });
-                hasNewPending = freshIds.some(function (value) { return knownPendingIds.indexOf(value) === -1; });
-                updateQueueNavigation(payload);
-                if (hasNewPending && payload.next_encounter_url) {
-                    setQueueLiveMessage("Nueva ficha lista: " + String(payload.next_encounter_name || "abrir revision") + ".", payload.next_encounter_url);
-                } else if (!hasNewPending) {
-                    setQueueLiveMessage("");
-                }
-                knownPendingIds = freshIds;
-            };
-            xhr.send();
+        function applyReviewQueue(payload) {
+            if (!payload.ok) return false;
+            var freshIds = (payload.pending_ids || []).map(function (value) { return String(value); });
+            var hasNewPending = freshIds.some(function (value) { return knownPendingIds.indexOf(value) === -1; });
+            updateQueueNavigation(payload);
+            if (hasNewPending && payload.next_encounter_url) {
+                setQueueLiveMessage("Nueva ficha lista: " + String(payload.next_encounter_name || "abrir revision") + ".", payload.next_encounter_url);
+            } else if (!hasNewPending) {
+                setQueueLiveMessage("");
+            }
+            knownPendingIds = freshIds;
         }
 
         if (reviewQueueNode) {
@@ -1523,11 +1506,13 @@
                     }
                 });
             }
-            pollReviewQueue();
-            window.setInterval(pollReviewQueue, 60000);
-            document.addEventListener("visibilitychange", function () {
-                if (!document.hidden) pollReviewQueue();
-            });
+            if (window.EspiroPolling) {
+                window.EspiroPolling.start({
+                    url: reviewQueueNode.getAttribute("data-queue-endpoint"),
+                    interval: 60000,
+                    onData: applyReviewQueue
+                });
+            }
         }
 
         function syncDoctorResultState() {
