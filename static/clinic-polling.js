@@ -5,6 +5,7 @@
     var registered = Object.create(null);
 
     function start(options) {
+        options.clientVersion = options.clientVersion || window.ESPIRO_CLIENT_VERSION || "";
         var url = options.url;
         if (!url || registered[url] || !window.XMLHttpRequest) return;
         registered[url] = true;
@@ -17,6 +18,8 @@
         var active = false;
         var pagePresent = true;
         var stopped = false;
+        var pollingEnabled = options.pollingEnabled !== false;
+        var refreshQueued = false;
         var idle = false;
         var continuous = false;
         var lastActivity = Date.now();
@@ -31,16 +34,18 @@
             }
         }
 
-        function schedule(delay) {
+        function schedule(delay, force) {
             clearTimer();
             timer = window.setTimeout(function () {
                 timer = null;
-                poll();
+                poll(!!force);
             }, delay);
         }
 
-        function pause() {
+        function pause(reason) {
+            var wasActive = active;
             active = false;
+            refreshQueued = false;
             clearTimer();
             if (idleTimer !== null) {
                 window.clearTimeout(idleTimer);
@@ -52,6 +57,14 @@
                 pending.onloadend = null;
                 pending.abort();
             }
+            if (wasActive && options.onSuspend) options.onSuspend(reason || "paused");
+        }
+
+        function stop(reason) {
+            if (stopped) return;
+            stopped = true;
+            pause(reason || "stopped");
+            if (options.onStop) options.onStop(reason || "stopped");
         }
 
         function canRun() {
@@ -60,11 +73,12 @@
 
         function syncVisibility(delay) {
             if (!canRun() || idle) {
-                pause();
+                pause(idle ? "idle" : "hidden");
             } else if (!active) {
                 active = true;
-                schedule(delay);
                 scheduleIdleCheck();
+                if (options.onActive) options.onActive();
+                if (pollingEnabled) schedule(delay);
             }
         }
 
@@ -79,14 +93,14 @@
         }
 
         function checkIdle() {
-            if (!options.idleAfter || continuous || idleTimeRemaining() > 0) return false;
+            if (!options.idleAfter || idleTimeRemaining() > 0) return false;
             setIdle(true);
-            pause();
+            pause("idle");
             return true;
         }
 
         function scheduleIdleCheck() {
-            if (!options.idleAfter || continuous || idleTimer !== null) return;
+            if (!options.idleAfter || idleTimer !== null) return;
             idleTimer = window.setTimeout(function () {
                 idleTimer = null;
                 if (active && !checkIdle()) scheduleIdleCheck();
@@ -109,22 +123,41 @@
             recordActivity();
             if (wasIdle || !active) return;
             if (options.onResume) options.onResume();
-            if (request === null) schedule(0);
+            trigger();
         }
 
         function setContinuous(value) {
-            continuous = value;
-            if (continuous && idleTimer !== null) {
-                window.clearTimeout(idleTimer);
-                idleTimer = null;
-            }
+            continuous = !!value;
             recordActivity();
+            if (active && request === null && pollingEnabled) schedule(0);
         }
 
-        function poll() {
-            if (!active || request !== null) return;
+        function trigger() {
+            if (!active || idle || !canRun()) return false;
+            if (request !== null) {
+                refreshQueued = true;
+                return true;
+            }
+            schedule(0, true);
+            return true;
+        }
+
+        function setPolling(enabled, interval) {
+            if (typeof interval === "number" && interval > 0) {
+                options.interval = interval;
+            }
+            pollingEnabled = !!enabled;
+            if (!pollingEnabled) {
+                clearTimer();
+            } else if (active && request === null) {
+                schedule(0);
+            }
+        }
+
+        function poll(force) {
+            if (!active || request !== null || (!pollingEnabled && !force)) return;
             if (document.visibilityState === "hidden" || document.hidden) {
-                pause();
+                pause("hidden");
                 return;
             }
             if (checkIdle()) return;
@@ -135,6 +168,9 @@
             xhr.open("GET", url, true);
             xhr.timeout = 20000;
             xhr.setRequestHeader("X-Requested-With", "XMLHttpRequest");
+            if (options.clientVersion) {
+                xhr.setRequestHeader("X-Clinic-Client-Version", options.clientVersion);
+            }
             xhr.onloadend = function () {
                 if (request !== xhr) return;
                 request = null;
@@ -143,9 +179,14 @@
                 // An expired session can arrive as a 200 HTML login page after a redirect.
                 if ((xhr.responseURL && xhr.responseURL !== destination.href) ||
                         xhr.status === 401 || xhr.status === 403 || xhr.status === 404) {
-                    stopped = true;
-                    pause();
-                    if (options.onStop) options.onStop();
+                    stop("session-ended");
+                    return;
+                }
+
+                var serverVersion = xhr.getResponseHeader("X-Clinic-Server-Version");
+                if (serverVersion && options.clientVersion && serverVersion !== options.clientVersion) {
+                    stop("version-mismatch");
+                    if (options.onVersionMismatch) options.onVersionMismatch(serverVersion);
                     return;
                 }
 
@@ -159,16 +200,26 @@
                 try {
                     if (payload) nextDelay = options.onData(payload);
                 } finally {
-                    scheduleNext(nextDelay);
+                    if (refreshQueued) {
+                        refreshQueued = false;
+                        schedule(0, true);
+                    } else if (pollingEnabled) {
+                        scheduleNext(nextDelay);
+                    }
                 }
             };
             xhr.send();
         }
 
         function scheduleNext(nextDelay) {
+            if (!pollingEnabled) return;
             if (nextDelay !== false) {
                 failures = 0;
-                schedule(typeof nextDelay === "number" ? nextDelay : options.interval);
+                var delay = typeof nextDelay === "number" ? nextDelay : options.interval;
+                if (continuous && typeof options.continuousInterval === "number" && options.continuousInterval > 0) {
+                    delay = options.continuousInterval;
+                }
+                schedule(delay);
             } else {
                 failures = Math.min(failures + 1, 6);
                 schedule(Math.min(options.interval * Math.pow(2, failures), 300000));
@@ -187,7 +238,7 @@
         document.addEventListener("visibilitychange", resume);
         window.addEventListener("pagehide", function () {
             pagePresent = false;
-            pause();
+            pause("pagehide");
         });
         window.addEventListener("pageshow", function () {
             pagePresent = true;
@@ -211,7 +262,14 @@
             });
         }
         syncVisibility(firstDelay);
-        return { refresh: refresh, setContinuous: setContinuous };
+        return {
+            refresh: refresh,
+            trigger: trigger,
+            setContinuous: setContinuous,
+            setPolling: setPolling,
+            stop: stop,
+            isActive: function () { return active && !idle && canRun(); }
+        };
     }
 
     window.EspiroPolling = { start: start };

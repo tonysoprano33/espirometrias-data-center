@@ -1030,7 +1030,7 @@
             <div class="review-queue-live" data-queue-live style="display:none;"></div>
             <div data-review-queue-controls hidden>
                 <button class="button small alt" type="button" data-refresh-review-queue>Actualizar cola</button>
-                <label><input type="checkbox" autocomplete="off" data-review-queue-continuous> Mantener cola en vivo</label>
+                <label title="La cola se detiene tras cinco minutos sin actividad, incluso si esta opción está marcada."><input type="checkbox" autocomplete="off" data-review-queue-continuous> Mantener cola en vivo</label>
                 <p class="muted" data-review-queue-idle role="status" hidden>Cola en pausa por inactividad.</p>
             </div>
         </div>
@@ -1323,7 +1323,7 @@
     </aside>
 </section>
 </div>
-<script src="{% static 'clinic-polling.js' %}"></script>
+<script src="{% static 'clinic-polling.js' %}?v={{ clinic_client_version|urlencode }}"></script>
 <script>
     (function () {
         var resultInputs = document.querySelectorAll("[data-result-code]");
@@ -1534,12 +1534,23 @@
                 });
             }
             if (window.EspiroPolling) {
+                var reviewRealtime = null;
                 var reviewPoller = window.EspiroPolling.start({
                     url: reviewQueueNode.getAttribute("data-queue-endpoint"),
                     interval: reviewQueueInterval,
+                    continuousInterval: reviewQueueInterval,
                     idleAfter: 300000,
-                    onData: applyReviewQueue,
+                    onData: function (payload) {
+                        var nextDelay = applyReviewQueue(payload);
+                        return queueContinuous && queueContinuous.checked ? reviewQueueInterval : nextDelay;
+                    },
                     onResume: resetReviewQueueDelay,
+                    onActive: function () {
+                        if (reviewRealtime) reviewRealtime.resume();
+                    },
+                    onSuspend: function () {
+                        if (reviewRealtime) reviewRealtime.suspend();
+                    },
                     onIdleChange: function (idle) {
                         if (queueIdleNote) queueIdleNote.hidden = !idle;
                     },
@@ -1547,8 +1558,14 @@
                         if (queueRefreshButton) queueRefreshButton.disabled = true;
                         if (queueContinuous) queueContinuous.disabled = true;
                     },
+                    onVersionMismatch: function () {
+                        window.dispatchEvent(new CustomEvent("clinic:version-mismatch"));
+                    },
                     refreshOnFocus: true
                 });
+                if (reviewPoller && window.EspiroRealtime && document.getElementById("clinic-realtime-config")) {
+                    reviewRealtime = window.EspiroRealtime.start({ poller: reviewPoller, topic: "clinic:review-queue" });
+                }
                 if (reviewPoller && queueControls) {
                     queueControls.hidden = false;
                     queueRefreshButton.addEventListener("click", reviewPoller.refresh);

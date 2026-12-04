@@ -10,12 +10,15 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from docx import Document
 from PIL import Image
 import pypdfium2 as pdfium
+import jwt
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
 
 from .forms import DrappImportForm, parse_result_code, validate_clinical_upload
 from .models import Attachment, AttachmentKind, CoverageType, Encounter, EncounterStatus, GeneratedReport, Patient, ReferringPhysician, ReportType, SpirometryResult, StudyType, VitalSigns, WalkTest, attachment_upload_to, safe_attachment_filename
@@ -4140,6 +4143,7 @@ class ClinicalAccessControlTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 403)
+
         self.patient.refresh_from_db()
         self.assertEqual(self.patient.full_name, "SOLO, LECTURA")
 
@@ -4153,3 +4157,136 @@ class ClinicalAccessControlTests(TestCase):
         self.assertEqual(self.client.get(reverse("clinic:doctor_review_list")).status_code, 403)
         self.assertEqual(self.client.get(reverse("clinic:statistics")).status_code, 403)
         self.assertEqual(self.client.get(reverse("clinic:recycle_bin")).status_code, 403)
+
+
+class ClinicRealtimeTests(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        cls.private_pem = cls.private_key.private_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PrivateFormat.PKCS8,
+            encryption_algorithm=serialization.NoEncryption(),
+        ).decode("ascii")
+        cls.issuer = "https://espirometrias-data-center.vercel.app"
+
+    def realtime_settings(self, **overrides):
+        values = {
+            "CLINIC_REALTIME_ENABLED": True,
+            "CLINIC_REALTIME_ISSUER_URL": self.issuer,
+            "CLINIC_REALTIME_JWT_PRIVATE_KEY": self.private_pem,
+            "CLINIC_REALTIME_JWT_KEY_ID": "clinic-test-key",
+            "CLINIC_CLIENT_VERSION": "test-commit",
+            "SUPABASE_URL": "https://example.supabase.co",
+            "SUPABASE_REALTIME_PUBLISHABLE_KEY": "sb_publishable_test",
+            "SUPABASE_REALTIME_PUBLISH_KEY": "sb_secret_server_test",
+        }
+        values.update(overrides)
+        return override_settings(**values)
+
+    def test_malformed_optional_realtime_url_is_disabled_safely(self):
+        from .realtime import realtime_is_enabled
+
+        with self.realtime_settings(CLINIC_REALTIME_ENABLED=False, SUPABASE_URL="https://["):
+            self.assertFalse(realtime_is_enabled())
+
+        with self.realtime_settings(SUPABASE_URL="https://["):
+            self.assertFalse(realtime_is_enabled())
+
+    def test_review_user_gets_only_private_review_topic_token(self):
+        user = get_user_model().objects.create_user(username="realtime-doctor", password="secret123")
+        grant_clinic_permissions(user, "review_medically")
+        self.client.force_login(user)
+
+        with self.realtime_settings():
+            response = self.client.get(reverse("clinic:realtime_token"))
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload["topics"], ["clinic:review-queue"])
+        self.assertEqual(payload["publishableKey"], "sb_publishable_test")
+        self.assertNotIn("sb_secret_server_test", response.content.decode("utf-8"))
+        claims = jwt.decode(
+            payload["token"],
+            self.private_key.public_key(),
+            algorithms=["RS256"],
+            audience="authenticated",
+            issuer=self.issuer,
+        )
+        self.assertEqual(claims["role"], "authenticated")
+        self.assertTrue(claims["clinic_review"])
+        self.assertFalse(claims["clinic_agenda"])
+        self.assertIn("private", response["Cache-Control"])
+        self.assertIn("no-store", response["Cache-Control"])
+
+    def test_token_requires_session_and_permission_and_is_disabled_by_default(self):
+        response = self.client.get(reverse("clinic:realtime_token"))
+        self.assertEqual(response.status_code, 302)
+
+        user = get_user_model().objects.create_user(username="realtime-no-permission", password="secret123")
+        self.client.force_login(user)
+        with self.realtime_settings():
+            forbidden = self.client.get(reverse("clinic:realtime_token"))
+        self.assertEqual(forbidden.status_code, 403)
+
+        with self.realtime_settings(CLINIC_REALTIME_ENABLED=False):
+            disabled = self.client.get(reverse("clinic:realtime_token"))
+        self.assertEqual(disabled.status_code, 404)
+
+    def test_discovery_and_jwks_publish_only_the_configured_public_key(self):
+        with self.realtime_settings():
+            discovery = self.client.get(reverse("clinic:realtime_openid_configuration"))
+            jwks = self.client.get(reverse("clinic:realtime_jwks"))
+
+        self.assertEqual(discovery.status_code, 200)
+        self.assertEqual(discovery.json()["issuer"], self.issuer)
+        self.assertTrue(discovery.json()["jwks_uri"].endswith("/api/v1/realtime/jwks/"))
+        self.assertIn("public", discovery["Cache-Control"])
+        self.assertEqual(jwks.status_code, 200)
+        self.assertIn("public", jwks["Cache-Control"])
+        key, = jwks.json()["keys"]
+        self.assertEqual(key["kid"], "clinic-test-key")
+        self.assertEqual(key["alg"], "RS256")
+        self.assertNotIn("d", key)
+
+    def test_middleware_batches_model_invalidations_until_commit(self):
+        from django.http import HttpResponse
+
+        from .realtime import AGENDA_TOPIC, REVIEW_TOPIC, ClinicRealtimeInvalidationMiddleware
+
+        request = RequestFactory().get("/")
+
+        def view(_request):
+            patient = Patient.objects.create(full_name="PACIENTE SINTETICO", dni=None)
+            patient.full_name = "PACIENTE SINTETICO ACTUALIZADO"
+            patient.save(update_fields=["full_name", "updated_at"])
+            return HttpResponse("ok")
+
+        with self.realtime_settings(), patch("clinic.realtime.publish_invalidation") as publish:
+            with self.captureOnCommitCallbacks(execute=True):
+                response = ClinicRealtimeInvalidationMiddleware(view)(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["X-Clinic-Server-Version"], "test-commit")
+        self.assertEqual(response["X-Clinic-Client-Version"], "legacy")
+        publish.assert_called_once_with(tuple(sorted((AGENDA_TOPIC, REVIEW_TOPIC))))
+
+    def test_broadcast_rest_request_contains_only_generic_invalidation(self):
+        from .realtime import AGENDA_TOPIC, REVIEW_TOPIC, publish_invalidation
+
+        fake_response = Mock(status=202)
+        fake_response.__enter__ = Mock(return_value=fake_response)
+        fake_response.__exit__ = Mock(return_value=False)
+        with self.realtime_settings(), patch("urllib.request.urlopen", return_value=fake_response) as open_url:
+            self.assertTrue(publish_invalidation({AGENDA_TOPIC, REVIEW_TOPIC}))
+
+        request = open_url.call_args.args[0]
+        message = json.loads(request.data.decode("utf-8"))
+        self.assertEqual(request.full_url, "https://example.supabase.co/realtime/v1/api/broadcast")
+        self.assertEqual(request.get_header("Apikey"), "sb_secret_server_test")
+        self.assertEqual(len(message["messages"]), 2)
+        for item in message["messages"]:
+            self.assertEqual(item["event"], "state_changed")
+            self.assertEqual(item["payload"], {"version": 1})
+            self.assertNotIn("dni", item["payload"])

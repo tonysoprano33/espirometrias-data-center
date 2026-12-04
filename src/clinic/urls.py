@@ -1,11 +1,14 @@
 from django.urls import path
 
-from . import views
+from . import realtime_views, views
 
 
 app_name = "clinic"
 
 urlpatterns = [
+    path(".well-known/openid-configuration", realtime_views.realtime_openid_configuration, name="realtime_openid_configuration"),
+    path("api/v1/realtime/jwks/", realtime_views.realtime_jwks, name="realtime_jwks"),
+    path("api/v1/realtime/token/", realtime_views.realtime_token, name="realtime_token"),
     path("", views.dashboard, name="dashboard"),
     path("modo-trabajo/", views.set_work_mode, name="set_work_mode"),
     path("agenda/estado/", views.dashboard_rows_state, name="dashboard_rows_state"),

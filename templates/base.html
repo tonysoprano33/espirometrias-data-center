@@ -1261,6 +1261,32 @@
             </nav>
         </div>
     </header>
+    {% if request.user.is_authenticated %}
+        <script>
+            window.ESPIRO_CLIENT_VERSION = "{{ clinic_client_version|escapejs }}";
+            window.addEventListener("clinic:version-mismatch", function () {
+                if (document.getElementById("clinic-version-update")) return;
+                var notice = document.createElement("div");
+                notice.id = "clinic-version-update";
+                notice.setAttribute("role", "status");
+                notice.style.cssText = "position:fixed;z-index:9999;right:16px;bottom:16px;max-width:360px;padding:14px 16px;border:1px solid #7aaec0;border-radius:12px;background:#fff;color:#123f52;box-shadow:0 8px 28px rgba(16,48,64,.2);font:600 14px system-ui,sans-serif";
+                var message = document.createElement("span");
+                message.textContent = "Hay una versión nueva de la clínica. Actualizá la página para mantener la sincronización.";
+                var button = document.createElement("button");
+                button.type = "button";
+                button.textContent = "Actualizar";
+                button.style.cssText = "display:block;margin-top:10px;border:0;border-radius:8px;padding:8px 12px;background:#147d95;color:#fff;font:inherit;cursor:pointer";
+                button.addEventListener("click", function () { window.location.reload(); });
+                notice.appendChild(message);
+                notice.appendChild(button);
+                document.body.appendChild(notice);
+            });
+        </script>
+        {% if clinic_realtime_config %}
+            {{ clinic_realtime_config|json_script:"clinic-realtime-config" }}
+            <script src="{% static 'clinic-realtime.js' %}?v={{ clinic_client_version|urlencode }}"></script>
+        {% endif %}
+    {% endif %}
     {% if request.user.is_authenticated and current_work_mode != "espirometrista" %}
     <dialog id="session-logout-dialog" class="session-logout-dialog" aria-labelledby="session-logout-title">
         <div class="session-logout-dialog-content">

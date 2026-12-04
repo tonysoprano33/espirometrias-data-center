@@ -2076,12 +2076,14 @@
     }
     .secretary-agenda .agenda-head { order: 1; }
     .secretary-agenda .agenda-sync-notice { order: 1; }
+    .secretary-agenda .agenda-idle-note { order: 1; }
     .secretary-agenda .agenda-attendance-summary { order: 2; }
     .secretary-agenda .secretary-mode-table { order: 3; }
     .secretary-mode-table .attendance-cell {
         min-width: 180px;
     }
-    .agenda-sync-notice {
+    .agenda-sync-notice,
+    .agenda-idle-note {
         margin: 0 0 10px;
         padding: 8px 12px;
         border: 1px solid #f0c268;
@@ -2090,6 +2092,11 @@
         color: #7b4b08;
         font-size: .84rem;
         font-weight: 800;
+    }
+    .agenda-idle-note {
+        border-color: #94c6d2;
+        background: #eef9fb;
+        color: #285869;
     }
     .waiting-elapsed {
         display: inline-flex;
@@ -2302,6 +2309,9 @@
     </div>
     <p class="agenda-sync-notice" data-agenda-sync-notice hidden>
         Hay cambios nuevos en la agenda. Se actualizará al terminar de editar.
+    </p>
+    <p class="agenda-idle-note" data-agenda-idle-note role="status" hidden>
+        Actualización en pausa por inactividad. Se reanuda cuando vuelvas a usar la página.
     </p>
     <section class="agenda-attendance-summary" aria-label="Resumen de pacientes de hoy">
         <div class="agenda-count total"><strong data-agenda-count="total">{{ attendance_summary.total }}</strong><span>Pacientes hoy</span></div>
@@ -3840,7 +3850,7 @@
         window.espiroModernDashboardReady = true;
     })();
 </script>
-<script src="{% static 'clinic-polling.js' %}"></script>
+<script src="{% static 'clinic-polling.js' %}?v={{ clinic_client_version|urlencode }}"></script>
 <script>
     (function () {
         var stateUrl = "{% url 'clinic:dashboard_rows_state' %}";
@@ -5151,12 +5161,31 @@
         restoreAgendaScroll();
 
         if (window.EspiroPolling) {
-            window.EspiroPolling.start({
+            var agendaRealtime = null;
+            var agendaPoller = window.EspiroPolling.start({
                 url: stateUrl,
                 interval: 15000,
                 initialDelay: 3000,
-                onData: applyAgendaRows
+                idleAfter: 300000,
+                refreshOnFocus: true,
+                onData: applyAgendaRows,
+                onActive: function () {
+                    if (agendaRealtime) agendaRealtime.resume();
+                },
+                onSuspend: function () {
+                    if (agendaRealtime) agendaRealtime.suspend();
+                },
+                onIdleChange: function (idle) {
+                    var note = document.querySelector("[data-agenda-idle-note]");
+                    if (note) note.hidden = !idle;
+                },
+                onVersionMismatch: function () {
+                    window.dispatchEvent(new CustomEvent("clinic:version-mismatch"));
+                }
             });
+            if (agendaPoller && window.EspiroRealtime && document.getElementById("clinic-realtime-config")) {
+                agendaRealtime = window.EspiroRealtime.start({ poller: agendaPoller, topic: "clinic:agenda" });
+            }
         }
     })();
 </script>

@@ -127,6 +127,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "clinic.realtime.ClinicRealtimeInvalidationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -144,6 +145,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "clinic.context_processors.current_work_mode",
+                "clinic.context_processors.clinic_realtime",
             ],
         },
     },
@@ -173,8 +175,23 @@ MEDIA_URL = "/media/"
 MEDIA_ROOT = RUNTIME_DIR / "media"
 SUPABASE_URL = env_value("SUPABASE_URL")
 SUPABASE_STORAGE_API_KEY = env_value("SUPABASE_SECRET_KEY") or env_value("SUPABASE_SERVICE_ROLE_KEY")
+SUPABASE_REALTIME_PUBLISHABLE_KEY = (
+    env_value("SUPABASE_PUBLISHABLE_KEY")
+    or env_value("SUPABASE_ANON_KEY")
+    or env_value("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY")
+    or env_value("NEXT_PUBLIC_SUPABASE_ANON_KEY")
+)
+SUPABASE_REALTIME_PUBLISH_KEY = SUPABASE_STORAGE_API_KEY
 SUPABASE_STORAGE_BUCKET = env_value("SUPABASE_STORAGE_BUCKET", "attachments")
 SUPABASE_STORAGE_SIGNED_URL_TTL = int(env_value("SUPABASE_STORAGE_SIGNED_URL_TTL", "3600") or "3600")
+CLINIC_REALTIME_ENABLED = env_value("CLINIC_REALTIME_ENABLED", "false").lower() == "true"
+CLINIC_REALTIME_ISSUER_URL = env_value("CLINIC_REALTIME_ISSUER_URL").rstrip("/")
+CLINIC_REALTIME_JWT_PRIVATE_KEY = env_value("CLINIC_REALTIME_JWT_PRIVATE_KEY").replace("\\n", "\n")
+CLINIC_REALTIME_JWT_KEY_ID = env_value("CLINIC_REALTIME_JWT_KEY_ID")
+CLINIC_CLIENT_VERSION = (
+    env_value("VERCEL_GIT_COMMIT_SHA")
+    or env_value("CLINIC_CLIENT_VERSION", "local-dev")
+)
 USE_SUPABASE_STORAGE = (
     env_value("FORCE_LOCAL_QA", "False").lower() != "true"
     and env_value("USE_SUPABASE_STORAGE", "True").lower() == "true"

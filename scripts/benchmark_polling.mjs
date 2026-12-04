@@ -32,7 +32,7 @@ const routes = {
         template: "dashboard",
         before: ["        function pollRows()", '        addEvent(document, "click", handleAttendanceClick', "        window.setInterval(pollRows, 15000);"],
         after: ["        function applyAgendaRows(", '        addEvent(document, "click", handleAttendanceClick', "        if (window.EspiroPolling) {"],
-        context: '<script>var stateUrl = "/state";' +
+        context: '<p data-agenda-idle-note hidden>Agenda en pausa.</p><script>var stateUrl = "/state";' +
             'function addEvent(el, event, cb) { el.addEventListener(event, cb); }' +
             'function sameAgendaIds() { return true; } function renderedAgendaIds() { return []; }' +
             'function payloadAgendaIds() { return []; } function setAgendaSyncNotice() {}' +
@@ -46,8 +46,11 @@ function adapter(screen, version) {
     const path = "templates/clinic/" + route.template + ".html";
     const source = version === "before"
         ? execFileSync("git", ["show", baseline + ":" + path], { encoding: "utf8" })
-        : readFileSync(path, "utf8");
-    const [start, end, setup] = route[version];
+        : version === "middle"
+            ? execFileSync("git", ["show", "HEAD:" + path], { encoding: "utf8" })
+            : readFileSync(path, "utf8");
+    const sourceVersion = version === "before" ? "before" : "after";
+    const [start, end, setup] = route[sourceVersion];
     const begin = source.indexOf(start);
     const finish = source.indexOf(end, begin);
     assert(begin >= 0 && finish > begin, "Missing polling adapter in " + path);
@@ -57,12 +60,17 @@ function adapter(screen, version) {
         assert(offset >= 0, "Missing agenda polling registration");
         code += source.slice(offset, source.indexOf("    })();", offset));
     }
-    return route.context + "<script>" + (version === "after" ? controller : "") + "</script><script>" + code + "</script>";
+    const pollingController = version === "before"
+        ? ""
+        : version === "middle"
+            ? execFileSync("git", ["show", "HEAD:static/clinic-polling.js"], { encoding: "utf8" })
+            : controller;
+    return route.context + "<script>" + pollingController + "</script><script>" + code + "</script>";
 }
 
 const html = {};
 for (const screen of Object.keys(routes)) {
-    for (const version of ["before", "after"]) html["/" + screen + "/" + version] = adapter(screen, version);
+    for (const version of ["before", "middle", "after"]) html["/" + screen + "/" + version] = adapter(screen, version);
 }
 
 const records = new Map();
@@ -114,6 +122,20 @@ async function waitForCount(name, expected) {
     assert.equal(count(name), expected, name);
 }
 
+async function advanceWithActivity(page, duration) {
+    let remaining = duration;
+    let activity = 0;
+    while (remaining > 240000) {
+        await page.clock.runFor(240000);
+        activity += 1;
+        await page.mouse.move(20 + activity, 60);
+        remaining -= 240000;
+    }
+    if (remaining > 0) await page.clock.runFor(remaining);
+    activity += 1;
+    await page.mouse.move(20 + activity, 60);
+}
+
 async function verifyLifecycle() {
     const { page, name } = await open("review", "after", "lifecycle", true, true);
     const errors = [];
@@ -152,6 +174,7 @@ async function verifyLifecycle() {
     await page.clock.runFor(1000);
     await waitForCount(name, 3);
     await sleep(100);
+    await page.mouse.move(50, 70);
     await page.clock.runFor(239000);
     assert.equal(count(name), 3, "backoff second retry 240 s");
 
@@ -159,6 +182,7 @@ async function verifyLifecycle() {
     await page.clock.runFor(1500);
     await waitForCount(name, 4);
     await page.waitForFunction(() => window.lastQueueTotal === 4);
+    await page.mouse.move(60, 70);
     await page.clock.runFor(61000);
     await waitForCount(name, 5);
     await page.waitForFunction(() => window.lastQueueTotal === 5);
@@ -179,10 +203,9 @@ async function verifyLifecycle() {
 
 async function verifyStableQueue() {
     const { page, name } = await open("review", "after", "adaptive", false, true);
-    await page.locator("[data-review-queue-continuous]").check();
     // Keep margin on both sides of the expected boundary for request completion time.
     async function expectNextAfter(duration, previous) {
-        await page.clock.runFor(duration - 2000);
+        await advanceWithActivity(page, duration - 2000);
         assert.equal(count(name), previous, "no early poll");
         await page.clock.runFor(2300);
         await waitForCount(name, previous + 1);
@@ -202,7 +225,30 @@ async function verifyStableQueue() {
     await page.clock.runFor(100);
     await waitForCount(name, 8);
     await page.waitForFunction(() => window.lastQueueTotal === 1);
-    console.log("Stable queue OK: 60/120/240/300 s, manual refresh and prompt cadence restored on change.");
+    console.log("Stable queue OK: 60/120/240/300 s while active; trusted activity prevents the idle pause.");
+}
+
+async function verifyContinuousModeStillPauses() {
+    const { page, name } = await open("review", "after", "continuous-idle", false, true);
+    await page.locator("[data-review-queue-continuous]").check();
+    await page.clock.runFor(5);
+    await waitForCount(name, 1);
+    for (let expected = 2; expected <= 5; expected += 1) {
+        await page.clock.runFor(60000);
+        await waitForCount(name, expected);
+        await sleep(50);
+    }
+    await page.clock.runFor(60000);
+    assert(await page.locator("[data-review-queue-idle]").isVisible(), "continuous mode still idles after five minutes");
+    const pausedCount = count(name);
+    await page.clock.runFor(900000);
+    assert.equal(count(name), pausedCount, "continuous mode cannot poll during prolonged inactivity");
+    await page.mouse.move(40, 70);
+    await page.clock.runFor(5);
+    await waitForCount(name, pausedCount + 1);
+    await page.clock.runFor(60000);
+    await waitForCount(name, pausedCount + 2);
+    console.log("Continuous mode OK: one-minute updates while active, then pauses after five idle minutes and resumes on movement.");
 }
 
 async function verifyVisibleIdle() {
@@ -224,6 +270,26 @@ async function verifyVisibleIdle() {
     await waitForCount(name, 4);
     assert(!(await page.locator("[data-review-queue-idle]").isVisible()));
     console.log("Visible idle OK: 5 min cutoff, no calls during 15 min simulated, trusted movement resumes.");
+}
+
+async function verifyAgendaIdle() {
+    const { page, name } = await open("agenda", "after", "agenda-idle", false, true);
+    page.on("pageerror", error => console.error("Agenda synthetic page error:", error.message));
+    await page.clock.runFor(3200);
+    for (let retry = 0; retry < 100 && !(await page.locator("[data-agenda-idle-note]").isVisible()); retry += 1) {
+        await page.clock.runFor(15000);
+        await sleep(20);
+    }
+    assert(await page.locator("[data-agenda-idle-note]").isVisible(), "agenda pauses after five minutes");
+    const pausedCount = count(name);
+    assert(await page.locator("[data-agenda-idle-note]").isVisible());
+    await page.clock.runFor(900000);
+    assert.equal(count(name), pausedCount, "agenda remains idle for another fifteen minutes");
+    await page.mouse.move(40, 60);
+    await page.clock.runFor(20);
+    await waitForCount(name, pausedCount + 1);
+    assert(!(await page.locator("[data-agenda-idle-note]").isVisible()));
+    console.log("Agenda idle OK: visible agenda pauses after five minutes and resumes with a single request on trusted movement.");
 }
 
 async function verifyOfflineRecovery() {
@@ -248,7 +314,7 @@ async function verifyOfflineRecovery() {
 
 async function measureIdle(seconds) {
     const windows = await Promise.all(Object.keys(routes).flatMap(screen =>
-        ["before", "after"].flatMap(version => [
+        ["before", "middle", "after"].flatMap(version => [
             open(screen, version, "visible", false),
             open(screen, version, "hidden", true),
             open(screen, version, "second-visible", false),
@@ -286,7 +352,9 @@ try {
     else {
         await verifyLifecycle();
         await verifyStableQueue();
+        await verifyContinuousModeStillPauses();
         await verifyVisibleIdle();
+        await verifyAgendaIdle();
         await verifyOfflineRecovery();
     }
 } finally {
