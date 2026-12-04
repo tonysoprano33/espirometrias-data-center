@@ -4,7 +4,7 @@
 
 ## Estado
 
-El cambio está preparado localmente y `CLINIC_REALTIME_ENABLED` queda apagado por defecto. No se cambió la base de datos, no se alteraron datos clínicos y no se habilitó ni desplegó Realtime. Supabase Realtime Broadcast es la opción con mejor encaje, pero todavía requiere configurar y comprobar un emisor OIDC externo en el proyecto, las políticas privadas y el flujo completo en una preview aislada. Hasta entonces, la agenda y la revisión usan el polling de respaldo; ambas se suspenden después de cinco minutos sin actividad y al ocultar la pestaña.
+El cambio está preparado localmente y `CLINIC_REALTIME_ENABLED` queda apagado por defecto. No se cambió la base de datos, no se alteraron datos clínicos y no se habilitó ni desplegó Realtime. Supabase Realtime Broadcast es la opción con mejor encaje, pero todavía requiere configurar y comprobar un emisor OIDC externo en el proyecto, las políticas privadas y el flujo completo en una preview aislada. Hasta entonces, la agenda y la revisión usan el polling de respaldo: la cola se pausa tras cinco minutos sin actividad por defecto; **Mantener cola en vivo** la consulta cada minuto mientras la pestaña permanece visible. Las pestañas ocultas siempre se suspenden.
 
 ## Arquitectura observada
 
@@ -73,7 +73,7 @@ La agenda conserva filas, filtros, formularios y scroll: el evento actualiza med
 
 La suite Django completa pasó con 194 tests; los seis tests de Realtime también pasan. No hubo cambios de esquema y `makemigrations --check --dry-run` no encontró migraciones pendientes.
 
-Los harnesses Chromium locales pasan el ciclo de vida de polling y el transporte Realtime simulado: suspensión tras cinco minutos visibles sin interacción (también con “Mantener cola en vivo” marcado), cero tráfico cuando la pestaña está oculta, una sincronización al volver, cancelación de una lectura pendiente al ocultar, agrupación de cuatro notificaciones en una lectura, fallback/reconexión, sesión vencida, 403 y versión incompatible. El fanout sintético estima 2/3/6/11 mensajes por evento para 1/2/5/10 clientes. Esas cifras aplican la fórmula de facturación documentada; no son lecturas de facturación reales ni una entrega de Realtime en Supabase.
+Los harnesses Chromium locales pasan el ciclo de vida de polling y el transporte Realtime simulado: suspensión tras cinco minutos visibles sin interacción con el modo por defecto, actualizaciones cada minuto sin interacción con “Mantener cola en vivo”, cero tráfico cuando la pestaña está oculta, una sincronización al volver, cancelación de una lectura pendiente al ocultar, agrupación de cuatro notificaciones en una lectura, fallback/reconexión, sesión vencida, 403 y versión incompatible. El fanout sintético estima 2/3/6/11 mensajes por evento para 1/2/5/10 clientes. Esas cifras aplican la fórmula de facturación documentada; no son lecturas de facturación reales ni una entrega de Realtime en Supabase.
 
 Con 60 turnos sintéticos, 120 GET de `/agenda/estado/` dieron p50/p95 de CPU local de 15.625/15.625 ms, 5 consultas SQL y 100.366 bytes por respuesta. Es una medición local del endpoint, no CPU facturada por Vercel. En el flujo clínico sintético de 21 días y 60 turnos diarios, el dashboard tuvo p50 de 70.661 ms y ~1,32 MB de respuesta; generación de informe, 23.141 ms de p50; la importación de PDF de texto, 10.657 ms de p50. Esos otros flujos se midieron para vigilar regresiones, no fueron modificados por este trabajo.
 
@@ -89,7 +89,7 @@ Proyección de requests de estado para una pestaña de agenda abierta y sin acti
 | 72 horas | 17.568 | 17.280 | 20 |
 | 30 días | 175.680 | 172.800 | 20 |
 
-Para revisión médica por defecto, la rama y producción sumaron 3 requests de cola en los primeros cinco minutos y cero después; el contador queda en 3 para las ventanas de 1/8/24/72 horas y 30 días, aparte de la sincronización inicial. El modo continuo mantiene consultas de un minuto mientras hay actividad, pero la misma pausa de cinco minutos lo detiene si la pestaña queda abandonada. Estos son conteos de solicitudes simulados en Chromium, no CPU facturada por Vercel ni tráfico de Supabase real.
+Para revisión médica por defecto, la rama y producción sumaron 3 requests de cola en los primeros cinco minutos y cero después; el contador queda en 3 para las ventanas de 1/8/24/72 horas y 30 días, aparte de la sincronización inicial. Si se activa **Mantener cola en vivo**, el modo consulta cada minuto mientras la pestaña siga visible incluso sin actividad; al ocultarla se pausa y sincroniza al volver. Estos son conteos de solicitudes simulados en Chromium, no CPU facturada por Vercel ni tráfico de Supabase real.
 
 ## Activación futura y reversión
 

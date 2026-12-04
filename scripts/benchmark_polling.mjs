@@ -228,27 +228,34 @@ async function verifyStableQueue() {
     console.log("Stable queue OK: 60/120/240/300 s while active; trusted activity prevents the idle pause.");
 }
 
-async function verifyContinuousModeStillPauses() {
+async function verifyContinuousModeStaysLive() {
     const { page, name } = await open("review", "after", "continuous-idle", false, true);
     await page.locator("[data-review-queue-continuous]").check();
     await page.clock.runFor(5);
     await waitForCount(name, 1);
-    for (let expected = 2; expected <= 5; expected += 1) {
+    for (let expected = 2; expected <= 6; expected += 1) {
         await page.clock.runFor(60000);
         await waitForCount(name, expected);
         await sleep(50);
     }
+    assert(!(await page.locator("[data-review-queue-idle]").isVisible()), "continuous mode does not idle while visible");
+    behavior.set(name, { changed: true });
     await page.clock.runFor(60000);
-    assert(await page.locator("[data-review-queue-idle]").isVisible(), "continuous mode still idles after five minutes");
-    const pausedCount = count(name);
-    await page.clock.runFor(900000);
-    assert.equal(count(name), pausedCount, "continuous mode cannot poll during prolonged inactivity");
-    await page.mouse.move(40, 70);
+    await waitForCount(name, 7);
+    await page.waitForFunction(() => window.lastQueueTotal === 2, null, { timeout: 1000 });
+    const liveCount = count(name);
+    for (let expected = liveCount + 1; expected <= liveCount + 15; expected += 1) {
+        await page.clock.runFor(60000);
+        await waitForCount(name, expected);
+        await sleep(50);
+    }
+    assert.equal(count(name), liveCount + 15, "continuous mode continues at one-minute cadence while visible");
+    await page.evaluate(() => window.setPollerHidden(true));
     await page.clock.runFor(5);
-    await waitForCount(name, pausedCount + 1);
-    await page.clock.runFor(60000);
-    await waitForCount(name, pausedCount + 2);
-    console.log("Continuous mode OK: one-minute updates while active, then pauses after five idle minutes and resumes on movement.");
+    const hiddenCount = count(name);
+    await page.clock.runFor(600000);
+    assert.equal(count(name), hiddenCount, "continuous mode pauses while tab is hidden");
+    console.log("Continuous mode OK: one-minute updates while visible without input; hidden tabs still pause.");
 }
 
 async function verifyVisibleIdle() {
@@ -352,7 +359,7 @@ try {
     else {
         await verifyLifecycle();
         await verifyStableQueue();
-        await verifyContinuousModeStillPauses();
+        await verifyContinuousModeStaysLive();
         await verifyVisibleIdle();
         await verifyAgendaIdle();
         await verifyOfflineRecovery();

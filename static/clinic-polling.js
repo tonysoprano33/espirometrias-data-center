@@ -93,14 +93,14 @@
         }
 
         function checkIdle() {
-            if (!options.idleAfter || idleTimeRemaining() > 0) return false;
+            if (!options.idleAfter || continuous || idleTimeRemaining() > 0) return false;
             setIdle(true);
             pause("idle");
             return true;
         }
 
         function scheduleIdleCheck() {
-            if (!options.idleAfter || idleTimer !== null) return;
+            if (!options.idleAfter || continuous || idleTimer !== null) return;
             idleTimer = window.setTimeout(function () {
                 idleTimer = null;
                 if (active && !checkIdle()) scheduleIdleCheck();
@@ -128,7 +128,12 @@
 
         function setContinuous(value) {
             continuous = !!value;
+            if (idleTimer !== null) {
+                window.clearTimeout(idleTimer);
+                idleTimer = null;
+            }
             recordActivity();
+            if (active && !continuous) scheduleIdleCheck();
             if (active && request === null && pollingEnabled) schedule(0);
         }
 
