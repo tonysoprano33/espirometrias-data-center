@@ -1298,6 +1298,15 @@
             }, 0);
         }
 
+        function rowPayloadUnchanged(row, payload) {
+            if (!row || !row._lastPayload) return false;
+            try {
+                return JSON.stringify(row._lastPayload) === JSON.stringify(payload);
+            } catch (error) {
+                return false;
+            }
+        }
+
         function applyAgendaRows(payload) {
             if (!Array.isArray(payload.rows)) return false;
             var rows = payload.rows;
@@ -1313,6 +1322,7 @@
             setAgendaSyncNotice(false);
             for (var i = 0; i < rows.length; i += 1) {
                 var row = findRowById(rows[i].encounter_id);
+                if (!row || rowPayloadUnchanged(row, rows[i])) continue;
                 updateRow(row, rows[i], { skipReorder: true, preserveViewport: true });
             }
         }
