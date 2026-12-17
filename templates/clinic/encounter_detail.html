@@ -1,33 +1,18 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Detalle de atencion | Clinica Espiro{% endblock %}
 
 {% block content %}
-<style>
-    .encounter-pill-soft {
-        display:inline-flex;
-        align-items:center;
-        padding:6px 10px;
-        border-radius:999px;
-        border:1px solid rgba(23,49,63,.12);
-        background:rgba(246,248,249,.96);
-        color:#23495d;
-        font-weight:800;
-    }
-    .encounter-pill-soft.ok {
-        background: rgba(223,246,233,.95);
-        color: #126f44;
-        border-color: rgba(18,111,68,.2);
-    }
-</style>
+<link rel="stylesheet" href="{% static 'clinic/css/encounter_detail.css' %}?v={{ clinic_client_version|urlencode }}">
 <section class="card">
-    <div style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;">
+    <div class="row-between">
         <div>
             <p class="pill">{{ encounter.study_type }}</p>
             <h1 class="section-title">{{ encounter.patient.full_name }}</h1>
             <p class="muted">DNI {{ encounter.patient.dni }} · {{ encounter.encounter_date|date:"d/m/Y" }}</p>
         </div>
-        <div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;">
+        <div class="row-actions-start">
             <div class="pill">{{ encounter.status }}</div>
             {% if can_print_result %}
                 <a class="button alt" href="{% url 'clinic:encounter_print' encounter.pk %}?auto=1" target="_blank" rel="noopener">Imprimir</a>
@@ -41,7 +26,7 @@
         </div>
     </div>
 
-    <h2 class="section-title" style="margin-top:20px;">Resumen</h2>
+    <h2 class="section-title mt-20">Resumen</h2>
     <div class="detail-list">
         <div><strong>Cobertura</strong>{{ encounter.coverage_type }}</div>
         <div><strong>Medico derivante</strong>{{ encounter.referring_physician|default:"-" }}</div>
@@ -52,18 +37,18 @@
 </section>
 
 {% if inconsistency_flags %}
-<section class="card" style="margin-top:20px;background:#fff7ed;border-color:#f3d1b1;">
+<section class="card mt-20 alert-card-warn">
     <h2 class="section-title">Inconsistencias detectadas</h2>
-    <ul class="muted" style="margin:0;padding-left:18px;">
+    <ul class="muted m-0 pl-18">
         {% for item in inconsistency_flags %}
             <li>{{ item }}</li>
         {% endfor %}
     </ul>
-    <p class="muted" style="margin:12px 0 0;">Se avisa antes del informe, pero la validación final sigue siendo clínica.</p>
+    <p class="muted m-top-12">Se avisa antes del informe, pero la validación final sigue siendo clínica.</p>
 </section>
 {% endif %}
 
-<section class="grid-2" style="margin-top:20px;">
+<section class="grid-2 mt-20">
     <article class="card">
         <h2 class="section-title">Signos y caminata</h2>
         <div class="detail-list">
@@ -86,12 +71,12 @@
             <div><strong>Obstruccion</strong>{{ encounter.spirometry_result.obstruction_grade|default:"-" }}</div>
             <div><strong>Restriccion</strong>{{ encounter.spirometry_result.restriction_grade|default:"-" }}</div>
             <div><strong>Broncodilatador</strong><span class="encounter-pill-soft {% if encounter.spirometry_result.bronchodilator_positive %}ok{% endif %}">{% if encounter.spirometry_result.bronchodilator_positive %}Positivo{% else %}No{% endif %}</span></div>
-            <div style="grid-column:1/-1;"><strong>Comentario</strong>{{ encounter.spirometry_result.physician_comment|default:"-" }}</div>
+            <div class="grid-full"><strong>Comentario</strong>{{ encounter.spirometry_result.physician_comment|default:"-" }}</div>
         </div>
     </article>
 </section>
 
-<section class="card" style="margin-top:20px;">
+<section class="card mt-20">
     <h2 class="section-title">Archivos</h2>
     <div class="table-wrap responsive-table-wrap notebook-stack">
         <table class="table">
@@ -127,7 +112,7 @@
     </div>
 </section>
 
-<section class="card" style="margin-top:20px;">
+<section class="card mt-20">
     <h2 class="section-title">Informes generados</h2>
     <div class="table-wrap responsive-table-wrap notebook-stack">
         <table class="table">
@@ -165,7 +150,7 @@
     </div>
 </section>
 
-<section class="card" style="margin-top:20px;">
+<section class="card mt-20">
     <h2 class="section-title">Historial de eventos</h2>
     <div class="table-wrap responsive-table-wrap notebook-stack">
         <table class="table">

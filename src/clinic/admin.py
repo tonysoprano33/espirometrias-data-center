@@ -2,6 +2,7 @@ from django.contrib import admin
 
 from .models import (
     Attachment,
+    AttachmentAnalysisJob,
     Encounter,
     EncounterEvent,
     GeneratedReport,
@@ -71,6 +72,14 @@ class AttachmentAdmin(admin.ModelAdmin):
     list_display = ("original_name", "encounter", "file_kind", "uploaded_by", "created_at")
     list_filter = ("file_kind",)
     search_fields = ("original_name", "encounter__patient__full_name", "encounter__patient__dni")
+
+
+@admin.register(AttachmentAnalysisJob)
+class AttachmentAnalysisJobAdmin(admin.ModelAdmin):
+    list_display = ("attachment", "status", "attempts", "available_at", "finished_at", "worker_id")
+    list_filter = ("status",)
+    search_fields = ("attachment__original_name", "attachment__encounter__patient__full_name")
+    readonly_fields = ("created_at", "updated_at", "started_at", "finished_at")
 
 
 @admin.register(GeneratedReport)

@@ -30,4 +30,7 @@ def clinic_realtime(request):
     return {
         "clinic_realtime_config": config,
         "clinic_client_version": settings.CLINIC_CLIENT_VERSION,
+        "clinic_speculation_rules_enabled": bool(
+            getattr(settings, "CLINIC_SPECULATION_RULES", False)
+        ),
     }

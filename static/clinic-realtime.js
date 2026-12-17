@@ -3,7 +3,8 @@
 
     if (window.EspiroRealtime) return;
 
-    var sdkUrl = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.111.0/dist/umd/supabase.js";
+    var sdkClientVersion = window.ESPIRO_CLIENT_VERSION || "";
+    var sdkUrl = "/static/vendor/supabase/supabase.min.js" + (sdkClientVersion ? "?v=" + encodeURIComponent(sdkClientVersion) : "");
     var sdkPromise = null;
 
     function loadSdk() {

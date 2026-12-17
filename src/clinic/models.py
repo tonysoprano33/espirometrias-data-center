@@ -65,8 +65,17 @@ class AttachmentKind(models.TextChoices):
 
 class AttachmentAnalysisStatus(models.TextChoices):
     UPLOADED = "uploaded", "Archivo subido"
+    QUEUED = "queued", "Lectura en cola"
+    PROCESSING = "processing", "Procesando lectura"
     DETECTED = "detected", "Datos detectados"
     FAILED = "failed", "Falló la lectura"
+
+
+class AttachmentAnalysisJobStatus(models.TextChoices):
+    PENDING = "pending", "Pendiente"
+    RUNNING = "running", "Procesando"
+    DONE = "done", "Completado"
+    FAILED = "failed", "Fallido"
 
 
 class ReportType(models.TextChoices):
@@ -405,6 +414,51 @@ class Attachment(TimeStampedModel):
 
     def __str__(self):
         return self.original_name
+
+
+class AttachmentAnalysisJob(TimeStampedModel):
+    attachment = models.ForeignKey(
+        Attachment,
+        on_delete=models.CASCADE,
+        related_name="analysis_jobs",
+    )
+    analysis_payload_json = models.TextField(blank=True, default="")
+    status = models.CharField(
+        "Estado",
+        max_length=20,
+        choices=AttachmentAnalysisJobStatus.choices,
+        default=AttachmentAnalysisJobStatus.PENDING,
+        db_index=True,
+    )
+    attempts = models.PositiveSmallIntegerField("Intentos", default=0)
+    available_at = models.DateTimeField("Disponible desde", default=timezone.now, db_index=True)
+    started_at = models.DateTimeField("Inicio", blank=True, null=True)
+    finished_at = models.DateTimeField("Fin", blank=True, null=True)
+    worker_id = models.CharField("Worker", max_length=80, blank=True, default="")
+    last_error = models.CharField("Ultimo error", max_length=280, blank=True, default="")
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        indexes = [
+            models.Index(fields=["status", "available_at"], name="clinic_attj_status_avail_idx"),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["attachment"],
+                condition=models.Q(
+                    status__in=[
+                        AttachmentAnalysisJobStatus.PENDING,
+                        AttachmentAnalysisJobStatus.RUNNING,
+                    ]
+                ),
+                name="clinic_attj_active_uniq",
+            ),
+        ]
+        verbose_name = "Trabajo de lectura automatica"
+        verbose_name_plural = "Trabajos de lectura automatica"
+
+    def __str__(self):
+        return f"{self.attachment.original_name} ({self.status})"
 
 
 class GeneratedReport(TimeStampedModel):

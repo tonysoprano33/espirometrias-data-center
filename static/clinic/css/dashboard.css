@@ -1,0 +1,3069 @@
+.agenda-entry-panel {
+        display: grid;
+        grid-template-columns: minmax(0, 1.08fr) minmax(340px, .92fr);
+        gap: 14px;
+        align-items: start;
+        margin-bottom: 14px;
+    }
+    .quick-add-box,
+    .drapp-box {
+        display: grid;
+        gap: 10px;
+        padding: 14px;
+        border-radius: 16px;
+        border: 1px solid rgba(23,49,63,.08);
+        background: rgba(255,255,255,.86);
+    }
+    .doctor-mini-panel {
+        display: grid;
+        gap: 10px;
+        padding: 12px 14px;
+        border-radius: 16px;
+        background: linear-gradient(180deg, rgba(230,245,244,.75), rgba(255,255,255,.96));
+        border: 1px solid rgba(15,90,95,.12);
+    }
+    .doctor-mini-panel summary {
+        cursor: pointer;
+        font-weight: bold;
+        color: var(--brand);
+        list-style: none;
+    }
+    .doctor-mini-panel summary::-webkit-details-marker {
+        display: none;
+    }
+    .doctor-mini-panel h3 {
+        margin: 0;
+        font-size: .98rem;
+    }
+    .doctor-mini-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        gap: 10px;
+        align-items: end;
+    }
+    .doctor-check {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--muted);
+        font-size: .92rem;
+        white-space: nowrap;
+    }
+    .doctor-check input {
+        width: auto;
+        margin: 0;
+    }
+    .drapp-paste-zone {
+        border: 2px dashed rgba(15,90,95,.22);
+        border-radius: 14px;
+        padding: 14px 16px;
+        min-height: 74px;
+        background: linear-gradient(180deg, rgba(230,245,244,.55), rgba(255,255,255,.92));
+        color: var(--ink);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        cursor: text;
+    }
+    .drapp-paste-zone:focus {
+        outline: none;
+        border-color: rgba(15,90,95,.45);
+        box-shadow: 0 0 0 3px rgba(15,90,95,.08);
+    }
+    .drapp-paste-zone strong {
+        display: block;
+        font-size: 1rem;
+    }
+    .drapp-paste-zone span {
+        display: block;
+        color: var(--muted);
+        font-size: .92rem;
+    }
+    .drapp-paste-indicator {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 6px 10px;
+        border-radius: 999px;
+        background: rgba(255,255,255,.92);
+        border: 1px solid rgba(23,49,63,.08);
+        color: var(--brand);
+        font-size: .82rem;
+        font-weight: bold;
+        white-space: nowrap;
+    }
+    .link-button {
+        display: inline;
+        border: none;
+        background: transparent;
+        padding: 0;
+        margin: 0;
+        font: inherit;
+        cursor: pointer;
+        text-decoration: underline;
+        color: var(--brand);
+    }
+    .danger-link {
+        color: #b64731;
+    }
+    .stats-strip {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 10px;
+        margin-bottom: 14px;
+    }
+    .stats-strip .stat {
+        padding: 12px 14px;
+        border-radius: 16px;
+        border: 1px solid rgba(23,49,63,.08);
+        background: rgba(255,255,255,.94);
+    }
+    .stats-strip .stat strong {
+        display: block;
+        font-size: 1.5rem;
+        margin-top: 4px;
+        color: #0f3344;
+    }
+    .stats-strip .stat.pending {
+        background: linear-gradient(180deg, rgba(229,231,235,.96), rgba(255,255,255,.98));
+        border-color: rgba(100,116,139,.18);
+    }
+    .stats-strip .stat.waiting {
+        background: linear-gradient(180deg, rgba(255,243,205,.96), rgba(255,255,255,.98));
+        border-color: rgba(245,158,11,.20);
+    }
+    .stats-strip .stat.reviewed,
+    .stats-strip .stat.generated,
+    .stats-strip .stat.done {
+        background: linear-gradient(180deg, rgba(220,252,231,.96), rgba(255,255,255,.98));
+        border-color: rgba(34,197,94,.20);
+    }
+    .stats-strip .stat.missed {
+        background: linear-gradient(180deg, rgba(255,228,219,.96), rgba(255,255,255,.98));
+        border-color: rgba(157,61,34,.20);
+    }
+    .ops-strip {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+        margin-bottom: 14px;
+    }
+    .ops-card {
+        padding: 12px 14px;
+        border-radius: 16px;
+        border: 1px solid rgba(23,49,63,.08);
+        background: rgba(255,255,255,.9);
+    }
+    .ops-card strong {
+        display: block;
+        font-size: 1.5rem;
+        margin-top: 4px;
+    }
+    .ops-card.pending { background: linear-gradient(180deg, rgba(255,247,235,.95), rgba(255,255,255,.98)); }
+    .ops-card.report { background: linear-gradient(180deg, rgba(230,245,244,.95), rgba(255,255,255,.98)); }
+    .ops-card.pdf { background: linear-gradient(180deg, rgba(255,241,235,.95), rgba(255,255,255,.98)); }
+    .ops-card.noshow { background: linear-gradient(180deg, rgba(245,241,255,.95), rgba(255,255,255,.98)); }
+    .vitals-cell[data-label="DNI"] .inline-display {
+        font-size: 1.3rem;
+        font-weight: bold;
+        color: #0d3f55;
+        font-family: "Trebuchet MS", "Segoe UI", Arial, sans-serif;
+        font-variant-numeric: tabular-nums lining-nums;
+        letter-spacing: .02em;
+    }
+    .vitals-cell[data-label="DNI"] .inline-input {
+        font-size: 1.2rem;
+        font-weight: bold;
+        font-family: "Trebuchet MS", "Segoe UI", Arial, sans-serif;
+        font-variant-numeric: tabular-nums lining-nums;
+        letter-spacing: .02em;
+    }
+    .quick-core-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.45fr) minmax(150px, .68fr) minmax(150px, .68fr) minmax(170px, .72fr) minmax(126px, max-content);
+        gap: 10px;
+        align-items: end;
+    }
+    .quick-core-grid > .button {
+        width: 100%;
+        min-width: 0;
+    }
+    .quick-control-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 42px;
+        padding: 0 12px;
+        border: 1px solid rgba(13,111,138,.18);
+        border-radius: 12px;
+        background: #eef8fb;
+        color: #0d5269;
+        font-size: .86rem;
+        font-weight: 800;
+        white-space: nowrap;
+    }
+    .quick-control-toggle input { width: auto; margin: 0; }
+    .secretary-control-form { margin-top: 8px; }
+    .secretary-control-button {
+        width: 100%;
+        min-height: 34px;
+        border: 1px solid #d6a005;
+        border-radius: 10px;
+        background: #fff6cf;
+        color: #805600;
+        font: inherit;
+        font-size: .78rem;
+        font-weight: 900;
+        cursor: pointer;
+    }
+    .secretary-control-button.is-active {
+        border-color: #0b7b90;
+        background: #dff4fa;
+        color: #07586c;
+    }
+    .quick-secondary {
+        margin-top: 8px;
+        border-top: 1px dashed rgba(23,49,63,.12);
+        padding-top: 10px;
+    }
+    .quick-secondary summary {
+        cursor: pointer;
+        color: var(--brand);
+        font-weight: bold;
+    }
+    .quick-secondary-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+        margin-top: 10px;
+    }
+    .quick-hint {
+        margin: 0;
+        color: var(--muted);
+    }
+    .quick-add-box {
+        position: relative;
+        gap: 13px;
+        padding: 18px;
+        border-color: rgba(18, 117, 142, .18);
+        background: linear-gradient(135deg, #f4fcff 0%, #ffffff 58%, #f6fbf8 100%);
+        box-shadow: 0 12px 26px rgba(15, 84, 105, .08);
+    }
+    .quick-add-box::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 18px;
+        right: 18px;
+        height: 4px;
+        border-radius: 0 0 8px 8px;
+        background: linear-gradient(90deg, #1584a2, #50b9c0, #91d6bd);
+    }
+    .quick-add-heading {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding-top: 2px;
+    }
+    .quick-add-mark {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 34px;
+        width: 34px;
+        height: 34px;
+        border-radius: 11px;
+        background: #087d9b;
+        box-shadow: 0 7px 14px rgba(8, 125, 155, .2);
+        color: #fff;
+        font-size: 1.35rem;
+        font-weight: 900;
+        line-height: 1;
+    }
+    .quick-add-eyebrow {
+        margin: 0 0 2px;
+        color: #08738b;
+        font-size: .7rem;
+        font-weight: 900;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+    }
+    .quick-add-heading .mini-title {
+        margin: 0;
+        color: #0d3f54;
+        font-size: 1.08rem;
+    }
+    .quick-add-box .quick-hint {
+        max-width: 780px;
+        color: #527083;
+        font-size: .92rem;
+        line-height: 1.4;
+    }
+    .possible-duplicate-panel {
+        display: grid;
+        gap: 10px;
+        padding: 13px;
+        border: 1px solid rgba(219,135,10,.36);
+        border-radius: 14px;
+        background: linear-gradient(135deg, #fff8e5, #fffdf7);
+        box-shadow: 0 10px 22px rgba(152,95,0,.08);
+    }
+    .possible-duplicate-panel h3,
+    .possible-duplicate-panel p {
+        margin: 0;
+    }
+    .possible-duplicate-panel h3 {
+        color: #8c5000;
+        font-size: 1rem;
+    }
+    .possible-duplicate-panel p {
+        color: #735b3b;
+        font-size: .86rem;
+        line-height: 1.35;
+    }
+    .possible-duplicate-list {
+        display: grid;
+        gap: 8px;
+    }
+    .possible-duplicate-choice {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 11px;
+        border: 1px solid rgba(143,94,11,.18);
+        border-radius: 11px;
+        background: rgba(255,255,255,.8);
+    }
+    .possible-duplicate-choice strong,
+    .possible-duplicate-choice span {
+        display: block;
+    }
+    .possible-duplicate-choice strong { color: #304759; }
+    .possible-duplicate-choice span {
+        margin-top: 2px;
+        color: #756041;
+        font-size: .77rem;
+    }
+    .possible-duplicate-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .possible-duplicate-actions .button {
+        min-height: 36px;
+        padding: 8px 11px;
+        font-size: .82rem;
+    }
+    .quick-core-grid {
+        gap: 12px;
+        padding: 12px;
+        border: 1px solid rgba(48, 126, 146, .13);
+        border-radius: 14px;
+        background: rgba(255, 255, 255, .78);
+    }
+    .quick-core-grid .field {
+        margin: 0;
+    }
+    .quick-core-grid .field label {
+        color: #315d73;
+        font-size: .74rem;
+        font-weight: 900;
+        letter-spacing: .06em;
+    }
+    .quick-core-grid .field input,
+    .quick-core-grid .field select {
+        min-height: 48px;
+        border-width: 1px;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.8);
+    }
+    .quick-core-grid .field:first-child input {
+        border-left: 4px solid #2086c6;
+        font-weight: 800;
+    }
+    .quick-core-grid .field:nth-child(2) select {
+        background-color: #edf7ff;
+        border-color: #b9d9f1;
+    }
+    .quick-core-grid .field:nth-child(3) select {
+        background-color: #f4edff;
+        border-color: #ddc8f7;
+    }
+    .quick-core-grid > .button {
+        min-height: 48px;
+        border-radius: 12px;
+        box-shadow: 0 10px 20px rgba(8, 125, 155, .2);
+        font-size: .96rem;
+        font-weight: 900;
+    }
+    .quick-secondary {
+        margin-top: 2px;
+        padding: 9px 11px 0;
+        border: 1px dashed rgba(22, 116, 138, .25);
+        border-radius: 12px;
+        background: rgba(255,255,255,.58);
+    }
+    .quick-secondary summary {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        color: #176f87;
+        font-size: .9rem;
+        font-weight: 900;
+    }
+    .quick-secondary summary::before {
+        content: "+";
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: #d9f5f5;
+        color: #087d9b;
+        font-size: 1rem;
+        line-height: 1;
+    }
+    .quick-secondary[open] summary::before {
+        content: "-";
+    }
+    .agenda-attendance-summary {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+        margin: 2px 0 14px;
+    }
+    .agenda-attendance-summary .agenda-count {
+        display: flex;
+        align-items: baseline;
+        gap: 7px;
+        min-width: 0;
+        padding: 10px 14px;
+        border: 1px solid rgba(23, 49, 63, .1);
+        border-radius: 12px;
+        background: rgba(255, 255, 255, .78);
+        color: #5b7482;
+        font-size: .84rem;
+        font-weight: 800;
+    }
+    .agenda-attendance-summary .agenda-count strong {
+        color: #123f54;
+        font-size: 1.45rem;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+    }
+    .agenda-attendance-summary .agenda-count.attended {
+        background: #e9faef;
+        border-color: #b9e7c9;
+    }
+    .agenda-attendance-summary .agenda-count.attended strong { color: #1d7c49; }
+    .agenda-attendance-summary .agenda-count.no-show {
+        background: #fff1ed;
+        border-color: #f6cbbf;
+    }
+    .agenda-attendance-summary .agenda-count.no-show strong { color: #b94d32; }
+    .agenda-attendance-summary .agenda-count.waiting {
+        background: #fff8df;
+        border-color: #f4dfa2;
+    }
+    .agenda-attendance-summary .agenda-count.waiting strong { color: #9b6700; }
+    @media (max-width: 680px) {
+        .agenda-attendance-summary {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 6px;
+        }
+        .agenda-attendance-summary .agenda-count {
+            padding: 8px 9px;
+            font-size: .7rem;
+        }
+    }
+    .patient-inline-form {
+        display: inline-block;
+        width: fit-content;
+        max-width: 100%;
+    }
+    .patient-inline-form .cell-name {
+        width: auto;
+        min-width: 118px;
+        max-width: 100%;
+    }
+    .patient-inline-dni {
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 3px 8px;
+        border-radius: 999px;
+        border: 1px solid rgba(13,63,85,.14);
+        background: rgba(241,248,252,.98);
+        color: #0d3f55;
+        font-size: .68rem;
+        font-weight: bold;
+        font-family: "Trebuchet MS", "Segoe UI", Arial, sans-serif;
+        font-variant-numeric: tabular-nums lining-nums;
+        letter-spacing: .02em;
+        line-height: 1;
+        white-space: nowrap;
+    }
+    .encounter-summary-head,
+    .encounter-summary-cell {
+        display: none;
+    }
+    .encounter-summary-shell {
+        display: grid;
+        gap: 6px;
+    }
+    .encounter-summary-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+    .encounter-summary-name {
+        display: block;
+        font-size: 1.02rem;
+        font-weight: 900;
+        color: #143d52;
+        line-height: 1.1;
+        letter-spacing: .01em;
+    }
+    .encounter-summary-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+    }
+    .encounter-summary-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 3px 7px;
+        border-radius: 999px;
+        border: 1px solid rgba(23,49,63,.08);
+        background: rgba(246,248,249,.92);
+        color: var(--ink);
+        font-size: .72rem;
+        line-height: 1.1;
+    }
+    .encounter-summary-pill.attended {
+        background: rgba(223,246,233,.95);
+        color: #126f44;
+        border-color: rgba(18,111,68,.18);
+    }
+    .encounter-summary-pill.no-show {
+        background: rgba(255,228,219,.95);
+        color: #9d3d22;
+        border-color: rgba(157,61,34,.18);
+    }
+    .encounter-summary-pill.result {
+        background: rgba(255,240,168,.82);
+        border-color: rgba(211,169,0,.28);
+    }
+    .encounter-summary-pill.status {
+        background: rgba(234,240,243,.95);
+        border-color: rgba(148,163,184,.28);
+        color: #334155;
+        font-weight: 800;
+    }
+    .encounter-summary-pill.status.pending,
+    .status-badge.pending {
+        background: rgba(226,232,240,.96);
+        color: #475569;
+        border-color: rgba(100,116,139,.22);
+    }
+    .encounter-summary-pill.status.waiting,
+    .status-badge.waiting {
+        background: rgba(255,237,213,.96);
+        color: #9a4d00;
+        border-color: rgba(245,158,11,.22);
+    }
+    .encounter-summary-pill.status.reviewed,
+    .encounter-summary-pill.status.generated,
+    .encounter-summary-pill.status.done,
+    .status-badge.reviewed,
+    .status-badge.generated,
+    .status-badge.done {
+        background: rgba(220,252,231,.96);
+        color: #166534;
+        border-color: rgba(34,197,94,.22);
+    }
+    .encounter-summary-pill.status.missed,
+    .status-badge.missed {
+        background: rgba(255,228,219,.96);
+        color: #9d3d22;
+        border-color: rgba(157,61,34,.22);
+    }
+    .status-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 32px;
+        padding: 7px 10px;
+        border-radius: 999px;
+        border: 1px solid rgba(148,163,184,.24);
+        background: rgba(241,245,249,.96);
+        color: #334155;
+        font-size: .8rem;
+        font-weight: 900;
+        line-height: 1;
+        text-transform: uppercase;
+        letter-spacing: .02em;
+    }
+    .encounter-summary-toggle {
+        border: 1px solid rgba(23,49,63,.12);
+        background: rgba(255,255,255,.94);
+        color: var(--brand);
+        border-radius: 999px;
+        padding: 4px 8px;
+        font: inherit;
+        font-size: .76rem;
+        font-weight: bold;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+    .encounter-summary-toggle:hover {
+        text-decoration: none;
+        background: rgba(230,245,244,.95);
+    }
+    .encounter-summary-toggle strong {
+        font-size: .82rem;
+    }
+    .compact-label {
+        display: none;
+    }
+    .physician-search-wrap {
+        display: grid;
+        gap: 4px;
+        width: 100%;
+        min-width: 0;
+        position: relative;
+    }
+    .physician-search-input {
+        width: 100%;
+        min-width: 0;
+    }
+    .physician-search-hint {
+        color: var(--muted);
+        font-size: .72rem;
+        line-height: 1.1;
+    }
+    .physician-search-input.is-unmatched {
+        border-color: #e38b22;
+        background: #fff7d6;
+    }
+    .physician-suggestion-list {
+        position: absolute;
+        z-index: 30;
+        top: calc(100% + 4px);
+        left: 0;
+        right: 0;
+        display: grid;
+        gap: 2px;
+        max-height: 220px;
+        overflow-y: auto;
+        padding: 5px;
+        border: 1px solid rgba(15,90,95,.18);
+        border-radius: 12px;
+        background: #fff;
+        box-shadow: 0 12px 28px rgba(23,49,63,.18);
+    }
+    .physician-suggestion-list[hidden] { display: none; }
+    .physician-suggestion {
+        width: 100%;
+        padding: 8px 10px;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--ink);
+        font: inherit;
+        font-size: .82rem;
+        text-align: left;
+        cursor: pointer;
+    }
+    .physician-suggestion:hover,
+    .physician-suggestion.is-active {
+        background: #e6f5f4;
+        color: var(--brand);
+    }
+    .physician-inline-form {
+        display: block;
+    }
+    .physician-inline-form .physician-search-wrap { flex: 1 1 auto; }
+    .vitals-manual-group {
+        display: grid;
+        gap: 4px;
+        justify-items: stretch;
+        width: 100%;
+    }
+    .so2-input,
+    .fc-input {
+        appearance: textfield;
+        -moz-appearance: textfield;
+    }
+    .so2-input::-webkit-inner-spin-button,
+    .so2-input::-webkit-outer-spin-button,
+    .fc-input::-webkit-inner-spin-button,
+    .fc-input::-webkit-outer-spin-button {
+        margin: 0;
+        -webkit-appearance: none;
+    }
+    .vitals-save-button {
+        width: 100%;
+        min-height: 30px;
+        padding: 5px 8px;
+        border-radius: 12px;
+        font-size: .72rem;
+        line-height: 1;
+        white-space: nowrap;
+    }
+    .drapp-box textarea {
+        min-height: 180px;
+    }
+    @media (max-width: 900px) {
+        .responsive-table-wrap.notebook-stack {
+            overflow-x: auto;
+        }
+        .responsive-table-wrap.notebook-stack .table {
+            display: block;
+            width: 100%;
+            min-width: 980px;
+            table-layout: auto;
+        }
+        .responsive-table-wrap.notebook-stack thead {
+            display: block;
+        }
+        .responsive-table-wrap.notebook-stack tbody {
+            display: block;
+        }
+        .responsive-table-wrap.notebook-stack thead tr,
+        .responsive-table-wrap.notebook-stack [data-encounter-row] {
+            display: grid;
+            grid-template-columns: 28px 56px minmax(124px, 1.08fr) 80px 42px 42px minmax(170px, 1.18fr) 58px 58px 64px 74px 70px 92px;
+            align-items: center;
+            column-gap: 0;
+        }
+        .responsive-table-wrap.notebook-stack [data-encounter-row].is-collapsed {
+            grid-template-columns: 28px 56px minmax(136px, 1.16fr) 80px 42px 42px minmax(170px, 1.18fr) 58px 58px 64px 74px 70px;
+        }
+        .responsive-table-wrap.notebook-stack [data-encounter-row] {
+            box-shadow: none;
+            min-height: 48px;
+        }
+        .responsive-table-wrap.notebook-stack [data-encounter-row] > td,
+        .responsive-table-wrap.notebook-stack thead th {
+            display: flex;
+            align-items: center;
+            padding: 4px 4px;
+            min-width: 0;
+            min-height: 0;
+            overflow: hidden;
+        }
+        .responsive-table-wrap.notebook-stack thead th {
+            justify-content: center;
+            font-size: .58rem;
+            line-height: 1.05;
+            letter-spacing: .015em;
+            text-align: center;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+        .responsive-table-wrap.notebook-stack .wide-label {
+            display: none;
+        }
+        .responsive-table-wrap.notebook-stack .compact-label {
+            display: inline;
+        }
+        .responsive-table-wrap.notebook-stack [data-encounter-row] > td::before {
+            display: none !important;
+            content: none !important;
+        }
+        .responsive-table-wrap.notebook-stack .encounter-summary-cell {
+            display: flex;
+            width: auto;
+            padding: 4px 3px;
+            margin: 0;
+            border: none;
+            background: rgba(248,252,253,.88);
+        }
+        .responsive-table-wrap.notebook-stack .encounter-summary-head {
+            display: flex;
+            width: auto;
+        }
+        .responsive-table-wrap.notebook-stack .encounter-summary-shell {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .responsive-table-wrap.notebook-stack .encounter-summary-top > div,
+        .responsive-table-wrap.notebook-stack .encounter-summary-meta,
+        .responsive-table-wrap.notebook-stack [data-toggle-label] {
+            display: none;
+        }
+        .responsive-table-wrap.notebook-stack .encounter-summary-toggle {
+            min-width: 24px;
+            width: 24px;
+            height: 24px;
+            padding: 2px;
+            font-size: .7rem;
+        }
+        .responsive-table-wrap.notebook-stack td[data-label="SO2 / FC reposo"],
+        .responsive-table-wrap.notebook-stack .vitals-cell {
+            justify-content: center;
+            gap: 3px;
+        }
+        .responsive-table-wrap.notebook-stack td[data-label="SO2 / FC reposo"]::before,
+        .responsive-table-wrap.notebook-stack td[data-label="SO2 / FC post"]::before {
+            display: inline-flex !important;
+            content: "R" !important;
+            align-items: center;
+            justify-content: center;
+            width: 14px;
+            height: 18px;
+            border-radius: 999px;
+            background: rgba(6,111,134,.10);
+            color: #075f73;
+            font-size: .58rem;
+            font-weight: 800;
+            flex: 0 0 14px;
+        }
+        .responsive-table-wrap.notebook-stack td[data-label="SO2 / FC post"]::before {
+            content: "P" !important;
+        }
+        .responsive-table-wrap.notebook-stack .result-cell {
+            justify-content: center;
+        }
+        .responsive-table-wrap.notebook-stack .attendance-cell {
+            justify-content: center;
+        }
+        .responsive-table-wrap.notebook-stack .status-cell {
+            justify-content: center;
+        }
+        .responsive-table-wrap.notebook-stack .td-actions {
+            align-self: stretch;
+            align-items: center;
+            justify-content: center;
+        }
+        .responsive-table-wrap.notebook-stack .cell-input,
+        .responsive-table-wrap.notebook-stack .inline-input,
+        .responsive-table-wrap.notebook-stack .result-input {
+            padding: 3px 5px;
+            font-size: .7rem;
+            min-height: 26px;
+        }
+        .responsive-table-wrap.notebook-stack .cell-time {
+            width: 100%;
+            font-size: .72rem;
+            padding-left: 4px;
+            padding-right: 4px;
+        }
+        .responsive-table-wrap.notebook-stack .cell-name,
+        .responsive-table-wrap.notebook-stack .cell-select {
+            min-width: 0;
+            width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .responsive-table-wrap.notebook-stack .study-cell .cell-select,
+        .responsive-table-wrap.notebook-stack td[data-label="Cobertura"] .cell-select {
+            padding-left: 2px;
+            padding-right: 2px;
+            text-align: center;
+            text-align-last: center;
+            font-size: .74rem;
+            font-weight: 800;
+        }
+        .responsive-table-wrap.notebook-stack .patient-cell .cell-input {
+            font-size: .7rem;
+            padding-left: 5px;
+            padding-right: 5px;
+            white-space: nowrap;
+        }
+        .responsive-table-wrap.notebook-stack .patient-inline-form {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            align-items: center;
+            gap: 6px;
+        }
+        .responsive-table-wrap.notebook-stack .patient-inline-dni {
+            display: none;
+            max-width: 76px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .responsive-table-wrap.notebook-stack .physician-search-hint {
+            display: none;
+        }
+        .responsive-table-wrap.notebook-stack td[data-label="Dr. deriva"] .physician-search-wrap {
+            gap: 0;
+        }
+        .responsive-table-wrap.notebook-stack td[data-label="Dr. deriva"] .physician-search-input {
+            font-size: .68rem;
+        }
+        .responsive-table-wrap.notebook-stack .vitals-cell[data-label="DNI"] {
+            justify-content: flex-start;
+            padding-left: 2px;
+            padding-right: 2px;
+        }
+        .responsive-table-wrap.notebook-stack .result-input {
+            width: 54px !important;
+            min-width: 54px !important;
+            max-width: 54px;
+            font-size: .6rem;
+            letter-spacing: 0;
+            padding-left: 3px;
+            padding-right: 3px;
+            text-align: center;
+        }
+        .responsive-table-wrap.notebook-stack .cell-small {
+            width: 36px;
+            max-width: 36px;
+            min-width: 0;
+            font-size: .66rem;
+            padding-left: 3px;
+            padding-right: 3px;
+        }
+        .responsive-table-wrap.notebook-stack .inline-pair {
+            gap: 2px;
+            flex-wrap: nowrap;
+        }
+        .responsive-table-wrap.notebook-stack .inline-pair span {
+            font-size: .66rem;
+        }
+        .responsive-table-wrap.notebook-stack .button.small,
+        .responsive-table-wrap.notebook-stack .attendance-button {
+            padding: 4px 5px;
+            font-size: .66rem;
+            line-height: 1.05;
+        }
+        .responsive-table-wrap.notebook-stack .status-badge {
+            max-width: 66px;
+            padding: 4px 5px;
+            font-size: .66rem;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .responsive-table-wrap.notebook-stack .td-actions > div {
+            display: flex !important;
+            flex-direction: column;
+            align-items: stretch;
+            justify-content: center;
+            gap: 2px !important;
+            min-width: 0 !important;
+            width: 100%;
+        }
+        .responsive-table-wrap.notebook-stack .td-actions a,
+        .responsive-table-wrap.notebook-stack .td-actions .muted,
+        .responsive-table-wrap.notebook-stack .td-actions .link-button {
+            font-size: .58rem;
+            line-height: 1.05;
+        }
+        .responsive-table-wrap.notebook-stack .td-actions .button.small {
+            width: 100%;
+            max-width: 68px;
+            align-self: center;
+        }
+        .responsive-table-wrap.notebook-stack .agenda-row-links {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 1px 3px;
+        }
+        .responsive-table-wrap.notebook-stack [data-report-help] {
+            display: none !important;
+        }
+        .responsive-table-wrap.notebook-stack [data-encounter-row].is-collapsed > td {
+            display: flex !important;
+        }
+        .responsive-table-wrap.notebook-stack [data-encounter-row].is-collapsed [data-report-form],
+        .responsive-table-wrap.notebook-stack [data-encounter-row].is-collapsed .agenda-row-links,
+        .responsive-table-wrap.notebook-stack [data-encounter-row].is-collapsed [data-report-links],
+        .responsive-table-wrap.notebook-stack [data-encounter-row].is-collapsed [data-report-help] {
+            display: none !important;
+        }
+        .responsive-table-wrap.notebook-stack [data-encounter-row].is-collapsed .td-actions {
+            display: none !important;
+        }
+    }
+    .espirometrista-agenda [data-review-state="awaiting-review"] > td {
+        box-shadow: inset 0 4px 0 #ec8b20;
+    }
+    .espirometrista-agenda [data-review-state="result-ready"] > td {
+        box-shadow: inset 0 4px 0 #28a35e;
+    }
+    .espirometrista-agenda .result-cell,
+    .espirometrista-agenda .col-result {
+        width: 7%;
+    }
+    .espirometrista-agenda .result-cell .inline-cell-form,
+    .espirometrista-agenda .result-input {
+        width: 100%;
+        min-width: 0;
+    }
+    .espirometrista-agenda .agenda-print-action {
+        display: block;
+        width: 100%;
+    }
+    .espirometrista-agenda .agenda-print-action .button {
+        display: flex;
+        width: 100%;
+        min-height: 42px;
+        align-items: center;
+        justify-content: center;
+        font-size: .88rem;
+        font-weight: 800;
+    }
+    .espirometrista-agenda .agenda-print-unavailable {
+        display: block;
+        width: 100%;
+        padding: 8px;
+        border: 1px dashed rgba(100,116,139,.38);
+        border-radius: 10px;
+        color: var(--muted);
+        font-size: .76rem;
+        line-height: 1.15;
+        text-align: center;
+    }
+    .espirometrista-agenda [data-report-form] .button.small {
+        width: 100%;
+        min-height: 30px;
+        padding: 5px 8px;
+        border-radius: 9px;
+        background: #f2f7f8;
+        color: var(--brand);
+        box-shadow: none;
+        font-size: .72rem;
+    }
+    @media (min-width: 1851px) {
+        .espirometrista-agenda .table {
+            table-layout: fixed;
+        }
+        .espirometrista-agenda .col-time,
+        .espirometrista-agenda .time-cell { width: 7%; }
+        .espirometrista-agenda .col-patient,
+        .espirometrista-agenda .patient-cell { width: 17%; }
+        .espirometrista-agenda .vitals-cell[data-label="DNI"] { width: 9%; }
+        .espirometrista-agenda .study-cell { width: 8%; }
+        .espirometrista-agenda .coverage-cell[data-label="Cobertura"] { width: 9%; }
+        .espirometrista-agenda .coverage-cell[data-label="Dr. deriva"] { width: 13%; }
+        .espirometrista-agenda td[data-label="SO2 / FC reposo"],
+        .espirometrista-agenda td[data-label="SO2 / FC post"] { width: 6%; }
+        .espirometrista-agenda .bronchodilator-cell { width: 6%; }
+        .espirometrista-agenda .col-attendance,
+        .espirometrista-agenda .attendance-cell { width: 7%; }
+        .espirometrista-agenda .td-actions { width: 9%; }
+        .espirometrista-agenda .result-input {
+            min-height: 42px;
+            padding-left: 9px;
+            padding-right: 9px;
+            text-align: center;
+        }
+        .espirometrista-agenda .agenda-row-links {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 3px 6px;
+        }
+    }
+    @media (max-width: 900px) and (min-width: 681px) {
+        .espirometrista-agenda .responsive-table-wrap.notebook-stack [data-encounter-row],
+        .espirometrista-agenda .responsive-table-wrap.notebook-stack [data-encounter-row].is-collapsed {
+            grid-template-columns: 32px 66px minmax(120px, 1.35fr) minmax(82px, .72fr) minmax(76px, .52fr) minmax(86px, .55fr) minmax(120px, .7fr) minmax(120px, .7fr);
+            grid-template-areas:
+                "toggle time patient dni result attendance actions actions"
+                "toggle study coverage doctor rest bronco post actions";
+        }
+    }
+    @media (max-width: 900px) and (min-width: 901px) {
+        .responsive-table-wrap.notebook-stack {
+            overflow-x: auto;
+        }
+        .responsive-table-wrap.notebook-stack .table {
+            display: block;
+            width: 100%;
+            min-width: 1210px;
+            table-layout: fixed;
+        }
+        .responsive-table-wrap.notebook-stack thead {
+            display: block;
+        }
+        .responsive-table-wrap.notebook-stack tbody {
+            display: block;
+        }
+        .responsive-table-wrap.notebook-stack thead tr,
+        .responsive-table-wrap.notebook-stack [data-encounter-row],
+        .responsive-table-wrap.notebook-stack [data-encounter-row].is-collapsed {
+            display: grid;
+            grid-template-columns: 38px 76px 150px 98px 72px 72px 142px 90px 86px 90px 108px 92px 92px 160px;
+            align-items: center;
+            column-gap: 0;
+        }
+        .responsive-table-wrap.notebook-stack .encounter-summary-head,
+        .responsive-table-wrap.notebook-stack .encounter-summary-cell {
+            display: flex !important;
+        }
+        .responsive-table-wrap.notebook-stack .encounter-summary-head { grid-column: 1; }
+        .responsive-table-wrap.notebook-stack .encounter-summary-cell { grid-column: 1; }
+        .responsive-table-wrap.notebook-stack .time-cell { grid-column: 2; }
+        .responsive-table-wrap.notebook-stack .patient-cell { grid-column: 3; }
+        .responsive-table-wrap.notebook-stack .vitals-cell[data-label="DNI"] { grid-column: 4; }
+        .responsive-table-wrap.notebook-stack .study-cell { grid-column: 5; }
+        .responsive-table-wrap.notebook-stack .coverage-cell[data-label="Cobertura"] { grid-column: 6; }
+        .responsive-table-wrap.notebook-stack .coverage-cell[data-label="Dr. deriva"] { grid-column: 7; }
+        .responsive-table-wrap.notebook-stack td[data-label="SO2 / FC reposo"] { grid-column: 8; }
+        .responsive-table-wrap.notebook-stack .bronchodilator-cell { grid-column: 9; }
+        .responsive-table-wrap.notebook-stack td[data-label="SO2 / FC post"] { grid-column: 10; }
+        .responsive-table-wrap.notebook-stack .result-cell { grid-column: 11; }
+        .responsive-table-wrap.notebook-stack .attendance-cell { grid-column: 12; }
+        .responsive-table-wrap.notebook-stack .status-cell { grid-column: 13; }
+        .responsive-table-wrap.notebook-stack .td-actions { grid-column: 14; }
+        .responsive-table-wrap.notebook-stack thead th,
+        .responsive-table-wrap.notebook-stack [data-encounter-row] > td,
+        .responsive-table-wrap.notebook-stack [data-encounter-row].is-collapsed > td {
+            display: flex !important;
+            align-items: center;
+            min-width: 0;
+            padding: 7px 0;
+            border: none;
+            overflow: hidden;
+        }
+        .responsive-table-wrap.notebook-stack thead th {
+            justify-content: flex-start;
+            font-size: .7rem;
+            line-height: 1.05;
+            letter-spacing: .04em;
+            white-space: nowrap;
+        }
+        .responsive-table-wrap.notebook-stack [data-encounter-row],
+        .responsive-table-wrap.notebook-stack [data-encounter-row].is-collapsed {
+            min-height: 74px;
+            padding: 10px 6px;
+            border-bottom: 1px solid rgba(200,216,223,.9);
+            background: linear-gradient(90deg, rgba(235,245,252,.62) 0%, rgba(255,255,255,.98) 7%, rgba(255,255,255,.98) 100%);
+            box-shadow: none;
+        }
+        .responsive-table-wrap.notebook-stack .encounter-summary-cell {
+            justify-content: center;
+            align-self: stretch;
+            padding-right: 2px;
+        }
+        .responsive-table-wrap.notebook-stack .encounter-summary-shell {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .responsive-table-wrap.notebook-stack .encounter-summary-top > div,
+        .responsive-table-wrap.notebook-stack .encounter-summary-meta,
+        .responsive-table-wrap.notebook-stack [data-toggle-label] {
+            display: none !important;
+        }
+        .responsive-table-wrap.notebook-stack .encounter-summary-toggle {
+            min-width: 28px;
+            width: 28px;
+            height: 28px;
+            padding: 0;
+            border-radius: 999px;
+        }
+        .responsive-table-wrap.notebook-stack .encounter-summary-toggle strong {
+            font-size: .8rem;
+        }
+        .responsive-table-wrap.notebook-stack [data-encounter-row] > td::before,
+        .responsive-table-wrap.notebook-stack [data-encounter-row].is-collapsed > td::before {
+            display: none !important;
+            content: none !important;
+        }
+        .responsive-table-wrap.notebook-stack .cell-input,
+        .responsive-table-wrap.notebook-stack .inline-input,
+        .responsive-table-wrap.notebook-stack .result-input,
+        .responsive-table-wrap.notebook-stack .physician-search-input {
+            min-height: 42px;
+            padding: 8px 12px;
+            font-size: .9rem;
+            border-radius: 14px;
+        }
+        .responsive-table-wrap.notebook-stack .cell-time {
+            width: 100%;
+            min-width: 0;
+            max-width: 92px;
+            text-align: center;
+            font-size: .92rem;
+        }
+        .responsive-table-wrap.notebook-stack .patient-inline-form {
+            display: block;
+            width: 100%;
+        }
+        .responsive-table-wrap.notebook-stack .patient-inline-dni {
+            display: none !important;
+        }
+        .responsive-table-wrap.notebook-stack .patient-cell .cell-input {
+            width: 100%;
+            min-width: 0;
+            font-size: .92rem;
+            font-weight: 800;
+        }
+        .responsive-table-wrap.notebook-stack .vitals-cell[data-label="DNI"] {
+            justify-content: flex-start;
+        }
+        .responsive-table-wrap.notebook-stack .vitals-cell[data-label="DNI"] .inline-display {
+            font-size: 1.05rem;
+            font-weight: 900;
+            letter-spacing: .03em;
+            white-space: nowrap;
+        }
+        .responsive-table-wrap.notebook-stack .study-cell .cell-select,
+        .responsive-table-wrap.notebook-stack td[data-label="Cobertura"] .cell-select {
+            width: 100%;
+            font-size: .9rem;
+            font-weight: 800;
+        }
+        .responsive-table-wrap.notebook-stack td[data-label="Dr. deriva"] .physician-search-wrap {
+            width: 100%;
+            gap: 2px;
+        }
+        .responsive-table-wrap.notebook-stack td[data-label="Dr. deriva"] .physician-search-input {
+            width: 100%;
+        }
+        .responsive-table-wrap.notebook-stack .physician-search-hint {
+            display: none;
+        }
+        .responsive-table-wrap.notebook-stack td[data-label="SO2 / FC reposo"],
+        .responsive-table-wrap.notebook-stack td[data-label="SO2 / FC post"] {
+            justify-content: flex-start;
+        }
+        .responsive-table-wrap.notebook-stack td[data-label="SO2 / FC reposo"]::before,
+        .responsive-table-wrap.notebook-stack td[data-label="SO2 / FC post"]::before {
+            display: none !important;
+        }
+        .responsive-table-wrap.notebook-stack .inline-pair {
+            gap: 6px;
+            flex-wrap: nowrap;
+            align-items: center;
+        }
+        .responsive-table-wrap.notebook-stack .inline-pair span {
+            font-size: 1rem;
+            font-weight: 800;
+            color: #254c61;
+        }
+        .responsive-table-wrap.notebook-stack .cell-small {
+            width: 56px;
+            max-width: 56px;
+            min-width: 56px;
+            min-height: 42px;
+            padding: 8px 10px;
+            text-align: center;
+            font-size: .9rem;
+            font-weight: 800;
+        }
+        .responsive-table-wrap.notebook-stack .result-cell,
+        .responsive-table-wrap.notebook-stack .attendance-cell,
+        .responsive-table-wrap.notebook-stack .status-cell {
+            justify-content: flex-start;
+        }
+        .responsive-table-wrap.notebook-stack .result-input {
+            width: 100%;
+            min-width: 0 !important;
+            max-width: none;
+            font-size: .9rem;
+            font-weight: 900;
+            text-align: left;
+        }
+        .responsive-table-wrap.notebook-stack .attendance-button {
+            min-height: 42px;
+            width: 100%;
+            justify-content: center;
+            padding: 8px 12px;
+            font-size: .88rem;
+        }
+        .responsive-table-wrap.notebook-stack .status-badge {
+            max-width: none;
+            white-space: nowrap;
+            font-size: .86rem;
+        }
+        .responsive-table-wrap.notebook-stack .td-actions {
+            align-self: center;
+            justify-content: flex-start;
+            overflow: visible;
+        }
+        .responsive-table-wrap.notebook-stack .td-actions > div {
+            display: flex !important;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 4px !important;
+            width: 100%;
+            min-width: 0 !important;
+        }
+        .responsive-table-wrap.notebook-stack .td-actions .button.small {
+            width: 100%;
+            max-width: 156px;
+            min-height: 38px;
+            font-size: .8rem;
+            padding: 7px 10px;
+        }
+        .responsive-table-wrap.notebook-stack .agenda-row-links {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 2px 6px;
+            align-items: center;
+        }
+        .responsive-table-wrap.notebook-stack .td-actions a,
+        .responsive-table-wrap.notebook-stack .td-actions .link-button {
+            font-size: .74rem;
+            line-height: 1.15;
+        }
+        .responsive-table-wrap.notebook-stack [data-report-links] {
+            display: none !important;
+        }
+        .responsive-table-wrap.notebook-stack [data-report-help] {
+            display: none !important;
+        }
+    }
+    @media (max-width: 1250px) {
+        .responsive-table-wrap.notebook-stack .table {
+            min-width: 980px;
+        }
+    }
+    @media (max-width: 1350px) {
+        .agenda-card {
+            padding: 10px;
+        }
+        .responsive-table-wrap.notebook-stack {
+            border-radius: 12px;
+        }
+        .responsive-table-wrap.notebook-stack .table {
+            min-width: 1100px;
+        }
+        .responsive-table-wrap.notebook-stack thead tr,
+        .responsive-table-wrap.notebook-stack [data-encounter-row] {
+            grid-template-columns: 34px 70px 138px 90px 60px 60px 126px 84px 78px 84px 98px 82px 82px 146px;
+            column-gap: 0;
+        }
+        .responsive-table-wrap.notebook-stack [data-encounter-row] {
+            min-height: 68px;
+            border-radius: 0;
+        }
+        .responsive-table-wrap.notebook-stack [data-encounter-row] > td,
+        .responsive-table-wrap.notebook-stack thead th {
+            padding: 6px 4px;
+        }
+        .responsive-table-wrap.notebook-stack thead th {
+            font-size: .66rem;
+        }
+        .responsive-table-wrap.notebook-stack .cell-input,
+        .responsive-table-wrap.notebook-stack .inline-input,
+        .responsive-table-wrap.notebook-stack .result-input {
+            min-height: 38px;
+            padding: 7px 10px;
+            border-radius: 12px;
+            font-size: .84rem;
+        }
+        .responsive-table-wrap.notebook-stack .cell-time {
+            font-size: .86rem;
+        }
+        .responsive-table-wrap.notebook-stack .patient-cell .cell-input {
+            font-size: .86rem;
+            border-left-width: 4px;
+        }
+        .responsive-table-wrap.notebook-stack .patient-inline-dni {
+            display: none !important;
+        }
+        .responsive-table-wrap.notebook-stack .vitals-cell[data-label="DNI"] .inline-display {
+            max-width: 100%;
+            padding: 0;
+            border: none;
+            background: transparent;
+            color: #0d3f55;
+            font-size: .96rem;
+            line-height: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .responsive-table-wrap.notebook-stack .study-cell .cell-select,
+        .responsive-table-wrap.notebook-stack td[data-label="Cobertura"] .cell-select,
+        .responsive-table-wrap.notebook-stack td[data-label="Dr. deriva"] .cell-select,
+        .responsive-table-wrap.notebook-stack .physician-search-input {
+            min-height: 38px;
+            font-size: .82rem;
+            line-height: 1;
+        }
+        .responsive-table-wrap.notebook-stack td[data-label="Dr. deriva"] .cell-select,
+        .responsive-table-wrap.notebook-stack .physician-search-input {
+            padding-left: 8px;
+            padding-right: 10px;
+        }
+        .responsive-table-wrap.notebook-stack .physician-search-hint {
+            display: none;
+        }
+        .responsive-table-wrap.notebook-stack .cell-small {
+            width: 50px;
+            max-width: 50px;
+            min-width: 50px;
+            min-height: 38px;
+            font-size: .84rem;
+        }
+        .responsive-table-wrap.notebook-stack td[data-label="SO2 / FC reposo"]::before,
+        .responsive-table-wrap.notebook-stack td[data-label="SO2 / FC post"]::before {
+            display: none !important;
+        }
+        .responsive-table-wrap.notebook-stack .inline-pair {
+            gap: 5px;
+        }
+        .responsive-table-wrap.notebook-stack .inline-pair span {
+            font-size: .88rem;
+        }
+        .responsive-table-wrap.notebook-stack .result-input {
+            width: 100% !important;
+            min-width: 0 !important;
+            max-width: none;
+            font-size: .84rem;
+            border-width: 1px;
+        }
+        .responsive-table-wrap.notebook-stack .attendance-button,
+        .responsive-table-wrap.notebook-stack .button.small {
+            padding: 7px 10px;
+            border-radius: 12px;
+            font-size: .8rem;
+            line-height: 1;
+            min-height: 38px;
+        }
+        .responsive-table-wrap.notebook-stack .status-badge {
+            max-width: none;
+            padding: 7px 10px;
+            border-radius: 12px;
+            font-size: .8rem;
+            line-height: 1;
+        }
+        .responsive-table-wrap.notebook-stack .td-actions > div {
+            gap: 6px !important;
+        }
+        .responsive-table-wrap.notebook-stack .td-actions .button.small {
+            max-width: 144px;
+        }
+        .responsive-table-wrap.notebook-stack .td-actions a,
+        .responsive-table-wrap.notebook-stack .td-actions .muted,
+        .responsive-table-wrap.notebook-stack .td-actions .link-button {
+            font-size: .72rem;
+        }
+    }
+    @media (max-width: 900px) and (min-width: 681px) {
+        .responsive-table-wrap.notebook-stack {
+            overflow-x: visible;
+            border: none;
+            background: transparent;
+            box-shadow: none;
+        }
+        .responsive-table-wrap.notebook-stack .table {
+            display: block;
+            width: 100%;
+            min-width: 0 !important;
+            border-spacing: 0;
+        }
+        .responsive-table-wrap.notebook-stack thead {
+            display: none !important;
+        }
+        .responsive-table-wrap.notebook-stack tbody {
+            display: grid;
+            gap: 8px;
+        }
+        .responsive-table-wrap.notebook-stack [data-encounter-row],
+        .responsive-table-wrap.notebook-stack [data-encounter-row].is-collapsed {
+            display: grid !important;
+            grid-template-columns: 32px 66px minmax(120px, 1.35fr) minmax(82px, .72fr) minmax(80px, .58fr) minmax(80px, .58fr) 72px minmax(96px, .55fr);
+            grid-template-areas:
+                "toggle time patient dni result attendance status actions"
+                "toggle study coverage doctor rest bronco post actions";
+            align-items: center;
+            gap: 6px;
+            min-height: 96px;
+            padding: 9px;
+            border: 1px solid rgba(19, 60, 78, .12);
+            border-radius: 16px;
+            background: linear-gradient(90deg, rgba(235, 245, 252, .72) 0 62px, rgba(255,255,255,.98) 62px 100%);
+            box-shadow: 0 8px 20px rgba(17, 50, 68, .07);
+        }
+        .responsive-table-wrap.notebook-stack [data-encounter-row] > td,
+        .responsive-table-wrap.notebook-stack [data-encounter-row].is-collapsed > td {
+            display: flex !important;
+            align-items: center;
+            min-width: 0;
+            width: auto;
+            min-height: 0;
+            padding: 0 !important;
+            border: none;
+            overflow: visible;
+        }
+        .responsive-table-wrap.notebook-stack [data-encounter-row] > td::before,
+        .responsive-table-wrap.notebook-stack [data-encounter-row].is-collapsed > td::before {
+            display: none !important;
+            content: none !important;
+        }
+        .responsive-table-wrap.notebook-stack .encounter-summary-cell {
+            grid-area: toggle;
+            align-self: stretch;
+            justify-content: center;
+            background: transparent;
+        }
+        .responsive-table-wrap.notebook-stack .encounter-summary-shell,
+        .responsive-table-wrap.notebook-stack .encounter-summary-top {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .responsive-table-wrap.notebook-stack .encounter-summary-top > div,
+        .responsive-table-wrap.notebook-stack .encounter-summary-meta,
+        .responsive-table-wrap.notebook-stack [data-toggle-label] {
+            display: none !important;
+        }
+        .responsive-table-wrap.notebook-stack .encounter-summary-toggle {
+            min-width: 28px;
+            width: 28px;
+            height: 28px;
+            padding: 0;
+            border-radius: 999px;
+            background: #ffffff;
+            box-shadow: 0 2px 8px rgba(14, 63, 82, .08);
+        }
+        .responsive-table-wrap.notebook-stack .time-cell { grid-area: time; }
+        .responsive-table-wrap.notebook-stack .patient-cell { grid-area: patient; }
+        .responsive-table-wrap.notebook-stack .vitals-cell[data-label="DNI"] { grid-area: dni; }
+        .responsive-table-wrap.notebook-stack .study-cell { grid-area: study; }
+        .responsive-table-wrap.notebook-stack .coverage-cell[data-label="Cobertura"] { grid-area: coverage; }
+        .responsive-table-wrap.notebook-stack .coverage-cell[data-label="Dr. deriva"] { grid-area: doctor; }
+        .responsive-table-wrap.notebook-stack td[data-label="SO2 / FC reposo"] { grid-area: rest; }
+        .responsive-table-wrap.notebook-stack .bronchodilator-cell { grid-area: bronco; }
+        .responsive-table-wrap.notebook-stack td[data-label="SO2 / FC post"] { grid-area: post; }
+        .responsive-table-wrap.notebook-stack .result-cell { grid-area: result; }
+        .responsive-table-wrap.notebook-stack .attendance-cell { grid-area: attendance; }
+        .responsive-table-wrap.notebook-stack .status-cell { grid-area: status; }
+        .responsive-table-wrap.notebook-stack .td-actions {
+            grid-area: actions;
+            align-self: stretch;
+            align-items: center;
+            justify-content: center;
+        }
+        .responsive-table-wrap.notebook-stack .cell-input,
+        .responsive-table-wrap.notebook-stack .inline-input,
+        .responsive-table-wrap.notebook-stack .result-input,
+        .responsive-table-wrap.notebook-stack .physician-search-input {
+            min-height: 36px;
+            padding: 7px 9px;
+            border-radius: 11px;
+            font-size: .82rem;
+            line-height: 1.05;
+        }
+        .responsive-table-wrap.notebook-stack .cell-time {
+            width: 100%;
+            max-width: none;
+            text-align: center;
+            font-size: .78rem;
+            font-variant-numeric: tabular-nums;
+        }
+        .responsive-table-wrap.notebook-stack .patient-inline-form {
+            display: block;
+            width: 100%;
+        }
+        .responsive-table-wrap.notebook-stack .patient-inline-dni {
+            display: none !important;
+        }
+        .responsive-table-wrap.notebook-stack .patient-cell .cell-input {
+            width: 100%;
+            font-size: .84rem;
+            font-weight: 900;
+            letter-spacing: .01em;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            overflow: hidden;
+            border-left-width: 4px;
+        }
+        .responsive-table-wrap.notebook-stack .vitals-cell[data-label="DNI"] .inline-display {
+            display: inline-flex;
+            width: 100%;
+            min-width: 0;
+            justify-content: flex-start;
+            padding: 0;
+            border: none;
+            background: transparent;
+            color: #0c4057;
+            font-family: ui-monospace, "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+            font-size: .9rem;
+            font-weight: 850;
+            letter-spacing: -.02em;
+            font-variant-numeric: tabular-nums;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .responsive-table-wrap.notebook-stack .study-cell .cell-select,
+        .responsive-table-wrap.notebook-stack td[data-label="Cobertura"] .cell-select {
+            width: 100%;
+            min-width: 0;
+            text-align: center;
+            text-align-last: center;
+            font-size: .82rem;
+            font-weight: 850;
+        }
+        .responsive-table-wrap.notebook-stack td[data-label="Dr. deriva"] .physician-search-wrap {
+            width: 100%;
+            gap: 0;
+        }
+        .responsive-table-wrap.notebook-stack td[data-label="Dr. deriva"] .physician-search-input {
+            width: 100%;
+            min-width: 0;
+            font-size: .76rem;
+            padding-left: 8px;
+            padding-right: 8px;
+            text-overflow: ellipsis;
+        }
+        .responsive-table-wrap.notebook-stack .physician-search-hint {
+            display: none !important;
+        }
+        .responsive-table-wrap.notebook-stack td[data-label="SO2 / FC reposo"],
+        .responsive-table-wrap.notebook-stack td[data-label="SO2 / FC post"] {
+            justify-content: center;
+            gap: 4px;
+        }
+        .responsive-table-wrap.notebook-stack td[data-label="SO2 / FC reposo"]::before,
+        .responsive-table-wrap.notebook-stack td[data-label="SO2 / FC post"]::before {
+            display: inline-flex !important;
+            content: "R" !important;
+            align-items: center;
+            justify-content: center;
+            width: 16px;
+            height: 20px;
+            border-radius: 999px;
+            background: rgba(6, 111, 134, .12);
+            color: #08677c;
+            font-size: .62rem;
+            font-weight: 900;
+            flex: 0 0 16px;
+        }
+        .responsive-table-wrap.notebook-stack td[data-label="SO2 / FC post"]::before {
+            content: "P" !important;
+        }
+        .responsive-table-wrap.notebook-stack .inline-pair {
+            width: 100%;
+            flex-wrap: nowrap;
+            gap: 4px;
+            justify-content: center;
+        }
+        .responsive-table-wrap.notebook-stack .inline-pair span {
+            font-size: .85rem;
+            font-weight: 850;
+            color: #254c61;
+        }
+        .responsive-table-wrap.notebook-stack .cell-small {
+            width: 38px;
+            min-width: 38px;
+            max-width: 38px;
+            min-height: 36px;
+            padding: 7px 4px;
+            text-align: center;
+            font-size: .8rem;
+            font-weight: 850;
+            font-variant-numeric: tabular-nums;
+        }
+        .responsive-table-wrap.notebook-stack .result-input {
+            width: 100% !important;
+            min-width: 0 !important;
+            max-width: none;
+            text-align: center;
+            font-size: .8rem;
+            font-weight: 900;
+            letter-spacing: .01em;
+            border-width: 2px;
+        }
+        .responsive-table-wrap.notebook-stack .attendance-button,
+        .responsive-table-wrap.notebook-stack .status-badge {
+            width: 100%;
+            min-height: 36px;
+            justify-content: center;
+            padding: 7px 9px;
+            border-radius: 12px;
+            font-size: .76rem;
+            line-height: 1;
+            white-space: nowrap;
+        }
+        .responsive-table-wrap.notebook-stack .td-actions > div {
+            display: grid !important;
+            grid-template-columns: 1fr;
+            align-items: stretch;
+            justify-items: stretch;
+            gap: 4px !important;
+            width: 100%;
+            min-width: 0 !important;
+        }
+        .responsive-table-wrap.notebook-stack .td-actions .button.small {
+            width: 100%;
+            max-width: none;
+            min-height: 32px;
+            padding: 6px 7px;
+            border-radius: 12px;
+            font-size: .68rem;
+            line-height: 1.05;
+        }
+        .responsive-table-wrap.notebook-stack .agenda-row-links {
+            display: flex !important;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 1px 6px;
+            line-height: 1.05;
+        }
+        .responsive-table-wrap.notebook-stack .td-actions a,
+        .responsive-table-wrap.notebook-stack .td-actions .link-button {
+            font-size: .64rem;
+            line-height: 1.05;
+        }
+        .responsive-table-wrap.notebook-stack [data-report-links],
+        .responsive-table-wrap.notebook-stack [data-report-help] {
+            display: none !important;
+        }
+    }
+    @media (max-width: 1500px) {
+        .agenda-entry-panel,
+        .doctor-mini-grid {
+            grid-template-columns: 1fr;
+        }
+        .ops-strip {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .quick-core-grid,
+        .quick-secondary-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .drapp-paste-zone {
+            align-items: flex-start;
+            flex-direction: column;
+        }
+    }
+    @media (max-width: 900px) {
+        .ops-strip,
+        .quick-core-grid,
+        .quick-secondary-grid {
+            grid-template-columns: 1fr;
+        }
+        .agenda-entry-panel {
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        .quick-add-box,
+        .drapp-box,
+        .doctor-mini-panel {
+            padding: 11px;
+            border-radius: 14px;
+            gap: 8px;
+        }
+        .ops-card {
+            padding: 10px 11px;
+            border-radius: 14px;
+        }
+        .ops-card strong {
+            font-size: 1.15rem;
+        }
+        .quick-hint,
+        .drapp-paste-zone span,
+        .physician-search-hint {
+            font-size: .8rem;
+        }
+        .drapp-paste-zone {
+            min-height: 62px;
+            padding: 11px 12px;
+        }
+        .drapp-box textarea {
+            min-height: 118px;
+        }
+        .doctor-mini-grid {
+            grid-template-columns: 1fr;
+            gap: 8px;
+        }
+        .quick-core-grid > .button {
+            min-height: 42px;
+        }
+    }
+    @media (max-width: 680px) {
+        .ops-strip {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .agenda-card > .pill,
+        .agenda-head .pill {
+            margin-bottom: 4px;
+        }
+        .agenda-head .button.alt {
+            width: 100%;
+            max-width: 280px;
+            padding: 10px 12px;
+        }
+        .section-title {
+            font-size: .94rem;
+        }
+        .mini-title {
+            font-size: .94rem;
+            margin-bottom: 0;
+        }
+        .quick-hint {
+            font-size: .74rem;
+            line-height: 1.28;
+        }
+        .quick-add-box .field label,
+        .drapp-box .field label,
+        .doctor-mini-panel .field label {
+            font-size: .72rem;
+            margin-bottom: 4px;
+        }
+        .quick-add-box .field input,
+        .quick-add-box .field select,
+        .drapp-box .field input,
+        .drapp-box .field select,
+        .drapp-box textarea,
+        .doctor-mini-panel .field input,
+        .doctor-mini-panel .field select {
+            padding: 8px 10px;
+            border-radius: 10px;
+            font-size: .95rem;
+        }
+        .responsive-table-wrap.notebook-stack {
+            overflow: visible;
+        }
+        .responsive-table-wrap.notebook-stack .table {
+            min-width: 0;
+            display: block;
+            width: 100%;
+            border-spacing: 0;
+        }
+        .responsive-table-wrap.notebook-stack thead {
+            display: none;
+        }
+        .responsive-table-wrap.notebook-stack tbody {
+            display: grid;
+            gap: 10px;
+        }
+        .responsive-table-wrap.notebook-stack [data-encounter-row],
+        .responsive-table-wrap.notebook-stack [data-encounter-row].is-collapsed {
+            display: block;
+            min-height: 0;
+            padding: 12px;
+            border: 1px solid rgba(23,49,63,.12);
+            border-radius: 16px;
+            background: rgba(255,255,255,.97);
+            box-shadow: 0 8px 20px rgba(16,43,60,.07);
+        }
+        .responsive-table-wrap.notebook-stack [data-encounter-row] > td {
+            display: grid;
+            grid-template-columns: 92px minmax(0, 1fr);
+            align-items: start;
+            gap: 6px 10px;
+            width: 100%;
+            padding: 6px 0;
+            border: none;
+            overflow: visible;
+        }
+        .responsive-table-wrap.notebook-stack [data-encounter-row] > td::before {
+            display: block !important;
+            content: attr(data-label) !important;
+            color: var(--muted);
+            font-size: .68rem;
+            font-weight: bold;
+            letter-spacing: .04em;
+            text-transform: uppercase;
+        }
+        .responsive-table-wrap.notebook-stack .encounter-summary-head {
+            display: none;
+        }
+        .responsive-table-wrap.notebook-stack .encounter-summary-cell {
+            display: block;
+            padding-bottom: 8px;
+            margin-bottom: 6px;
+            border-bottom: 1px dashed rgba(23,49,63,.14);
+            background: transparent;
+        }
+        .responsive-table-wrap.notebook-stack .encounter-summary-cell::before {
+            display: none !important;
+            content: none !important;
+        }
+        .responsive-table-wrap.notebook-stack .encounter-summary-shell,
+        .responsive-table-wrap.notebook-stack .encounter-summary-top {
+            display: grid;
+            gap: 8px;
+        }
+        .responsive-table-wrap.notebook-stack .encounter-summary-top {
+            grid-template-columns: minmax(0, 1fr) auto;
+            align-items: start;
+        }
+        .responsive-table-wrap.notebook-stack .encounter-summary-top > div,
+        .responsive-table-wrap.notebook-stack .encounter-summary-meta,
+        .responsive-table-wrap.notebook-stack [data-toggle-label] {
+            display: flex;
+        }
+        .responsive-table-wrap.notebook-stack .encounter-summary-top > div {
+            flex-direction: column;
+            gap: 4px;
+        }
+        .responsive-table-wrap.notebook-stack .encounter-summary-meta {
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+        .responsive-table-wrap.notebook-stack .encounter-summary-name {
+            font-size: 1rem;
+        }
+        .responsive-table-wrap.notebook-stack .encounter-summary-toggle {
+            min-width: 72px;
+            width: auto;
+            height: auto;
+            padding: 5px 9px;
+            font-size: .72rem;
+        }
+        .responsive-table-wrap.notebook-stack .encounter-summary-toggle strong {
+            font-size: .8rem;
+        }
+        .responsive-table-wrap.notebook-stack .patient-cell .cell-input,
+        .responsive-table-wrap.notebook-stack .study-cell .cell-select,
+        .responsive-table-wrap.notebook-stack td[data-label="Cobertura"] .cell-select,
+        .responsive-table-wrap.notebook-stack td[data-label="Dr. deriva"] .cell-select,
+        .responsive-table-wrap.notebook-stack .physician-search-input,
+        .responsive-table-wrap.notebook-stack .result-input,
+        .responsive-table-wrap.notebook-stack .cell-time,
+        .responsive-table-wrap.notebook-stack .inline-input {
+            width: 100%;
+            max-width: none;
+            min-width: 0;
+        }
+        .responsive-table-wrap.notebook-stack .patient-inline-dni,
+        .responsive-table-wrap.notebook-stack .physician-search-hint,
+        .responsive-table-wrap.notebook-stack td[data-label="SO2 / FC reposo"]::before,
+        .responsive-table-wrap.notebook-stack td[data-label="SO2 / FC post"]::before {
+            display: none !important;
+        }
+        .responsive-table-wrap.notebook-stack .vitals-cell,
+        .responsive-table-wrap.notebook-stack td[data-label="SO2 / FC reposo"],
+        .responsive-table-wrap.notebook-stack td[data-label="SO2 / FC post"] {
+            justify-content: flex-start;
+            gap: 6px;
+        }
+        .responsive-table-wrap.notebook-stack .cell-small {
+            max-width: 76px;
+        }
+        .responsive-table-wrap.notebook-stack .inline-pair {
+            flex-wrap: nowrap;
+            gap: 4px;
+        }
+        .responsive-table-wrap.notebook-stack .inline-pair span {
+            font-size: .82rem;
+        }
+        .responsive-table-wrap.notebook-stack .td-actions {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 8px;
+            padding-top: 10px;
+            margin-top: 6px;
+            border-top: 1px dashed rgba(23,49,63,.14);
+        }
+        .responsive-table-wrap.notebook-stack .td-actions > div {
+            width: 100%;
+        }
+        .responsive-table-wrap.notebook-stack .td-actions a,
+        .responsive-table-wrap.notebook-stack .td-actions .button.small,
+        .responsive-table-wrap.notebook-stack .attendance-button {
+            width: 100%;
+            justify-content: center;
+            text-align: center;
+        }
+        .responsive-table-wrap.notebook-stack [data-encounter-row].is-collapsed {
+            padding: 10px 12px;
+        }
+        .responsive-table-wrap.notebook-stack [data-encounter-row].is-collapsed > td:not(.encounter-summary-cell) {
+            display: none !important;
+        }
+        .responsive-table-wrap.notebook-stack [data-encounter-row].is-collapsed > .encounter-summary-cell {
+            display: block !important;
+            width: 100%;
+            padding: 0;
+            margin: 0;
+            border: 0;
+        }
+        .result-legend {
+            font-size: .82rem;
+            line-height: 1.3;
+        }
+    }
+    @media (max-width: 560px) {
+        .stats-strip {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+        }
+        .stats-strip .stat {
+            min-width: 0;
+            padding: 10px 11px;
+            overflow-wrap: anywhere;
+        }
+        .stats-strip .stat strong {
+            font-size: 1.2rem;
+        }
+        .ops-strip {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .ops-card {
+            padding: 9px 10px;
+        }
+        .ops-card strong {
+            font-size: 1.02rem;
+        }
+        .quick-add-box,
+        .drapp-box {
+            padding: 10px;
+        }
+        .drapp-paste-zone strong {
+            font-size: .9rem;
+        }
+        .drapp-paste-zone span {
+            font-size: .76rem;
+        }
+        .drapp-paste-indicator {
+            padding: 5px 8px;
+            font-size: .74rem;
+        }
+    }
+    .import-review-panel {
+        border-top: 1px solid #c7dde4;
+        padding-top: 14px;
+    }
+    .import-review-table input,
+    .import-review-table select {
+        min-width: 88px;
+        width: 100%;
+        padding: 7px 8px;
+        font: inherit;
+    }
+    .import-review-table td:nth-child(4) input {
+        min-width: 220px;
+    }
+    .import-row-warning {
+        background: #fff8e8;
+    }
+    .import-warning-text {
+        display: block;
+        color: #9a4f0c;
+        font-size: .76rem;
+        font-weight: 700;
+        margin-top: 4px;
+    }
+    @media (max-width: 900px) {
+        .import-review-table td:nth-child(4) input {
+            min-width: 170px;
+        }
+    }
+    .agenda-readonly [data-inline-ajax],
+    .agenda-readonly [data-inline-edit] {
+        pointer-events: none;
+    }
+    .agenda-readonly [data-inline-ajax] input,
+    .agenda-readonly [data-inline-ajax] select,
+    .agenda-readonly [data-inline-ajax] button,
+    .agenda-readonly [data-inline-edit] button {
+        opacity: .78;
+    }
+    .secretary-agenda {
+        display: flex;
+        flex-direction: column;
+    }
+    /* Reception needs the quick add form immediately available when someone arrives. */
+    .secretary-agenda .agenda-entry-panel {
+        order: 0;
+        margin: 0 0 14px;
+    }
+    .secretary-agenda .agenda-head { order: 1; }
+    .secretary-agenda .agenda-sync-notice { order: 1; }
+    .secretary-agenda .agenda-idle-note { order: 1; }
+    .secretary-agenda .agenda-attendance-summary { order: 2; }
+    .secretary-agenda .secretary-mode-table { order: 3; }
+    .secretary-mode-table .attendance-cell {
+        min-width: 180px;
+    }
+    .agenda-sync-notice,
+    .agenda-idle-note {
+        margin: 0 0 10px;
+        padding: 8px 12px;
+        border: 1px solid #f0c268;
+        border-radius: 10px;
+        background: #fff7dc;
+        color: #7b4b08;
+        font-size: .84rem;
+        font-weight: 800;
+    }
+    .agenda-idle-note {
+        border-color: #94c6d2;
+        background: #eef9fb;
+        color: #285869;
+    }
+    .waiting-elapsed {
+        display: inline-flex;
+        align-items: center;
+        margin-top: 6px;
+        padding: 3px 8px;
+        border: 1px solid #efd68c;
+        border-radius: 999px;
+        background: #fff7d8;
+        color: #8a6100;
+        font-size: .72rem;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+    }
+    .waiting-elapsed[hidden],
+    .bronchodilator-reminder-label[hidden] {
+        display: none !important;
+    }
+    .bronchodilator-reminder {
+        display: grid;
+        gap: 3px;
+        width: 100%;
+    }
+    .bronchodilator-reminder .button.small {
+        width: 100%;
+        min-height: 32px;
+        padding: 5px 6px;
+        border-radius: 10px;
+        background: #3d9db9;
+        box-shadow: none;
+        font-size: .7rem;
+    }
+    .bronchodilator-reminder-label {
+        color: #0d6f8a;
+        font-size: .66rem;
+        font-weight: 850;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+    }
+    .bronchodilator-reminder.is-ready .button.small {
+        background: #21814d;
+    }
+    .bronchodilator-reminder.is-ready .bronchodilator-reminder-label {
+        color: #16733f;
+    }
+    .secretary-mode-table .attendance-button {
+        width: 100%;
+        min-height: 56px;
+        padding: 12px 18px;
+        font-size: 1rem;
+        font-weight: 900;
+        letter-spacing: .02em;
+    }
+    /* Secretary view: use the room freed by clinical-only fields for clear, touch-friendly reception data. */
+    .secretary-mode-table {
+        border: 1px solid rgba(21, 101, 127, .14);
+        border-radius: 16px;
+        background: #fff;
+        box-shadow: 0 10px 24px rgba(28, 74, 92, .05);
+    }
+    .secretary-mode-table .table thead th {
+        padding: 12px 10px;
+        background: linear-gradient(180deg, #e2f3f7, #eff9fb);
+        color: #19546a;
+        font-size: .78rem;
+        font-weight: 900;
+        letter-spacing: .055em;
+        text-transform: uppercase;
+    }
+    .secretary-mode-table [data-encounter-row] {
+        min-height: 104px;
+    }
+    .secretary-mode-table [data-encounter-row]:nth-child(even) > td {
+        background-color: #fbfdfe;
+    }
+    .secretary-mode-table .time-cell {
+        padding: 14px 12px;
+        background: #edf5ff;
+    }
+    .secretary-mode-table .inline-cell-form,
+    .secretary-mode-table .inline-edit {
+        width: 100%;
+    }
+    .secretary-mode-table .cell-time {
+        width: 100%;
+        min-height: 48px;
+        padding: 8px 10px;
+        border-color: #c7d9ec;
+        border-radius: 11px;
+        background: #fff;
+        color: #17485f;
+        font-size: 1.02rem;
+        font-weight: 900;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: .025em;
+        text-align: center;
+    }
+    .secretary-mode-table .patient-cell {
+        padding: 14px 12px;
+    }
+    .secretary-mode-table .patient-cell .cell-name {
+        min-height: 48px;
+        padding: 9px 12px;
+        border-left: 5px solid #287bc4;
+        border-radius: 11px;
+        background: #fff;
+        color: #123e54;
+        font-size: 1rem;
+        font-weight: 900;
+        line-height: 1.2;
+    }
+    .secretary-mode-table .vitals-cell[data-label="DNI"] {
+        padding: 14px 12px;
+    }
+    .secretary-mode-table .vitals-cell[data-label="DNI"] .inline-display {
+        display: flex;
+        width: 100%;
+        align-items: center;
+        justify-content: center;
+        min-height: 46px;
+        padding: 8px 10px;
+        border: 1px solid rgba(27, 103, 135, .14);
+        border-radius: 11px;
+        background: #f4fbfd;
+        color: #0b526c;
+        font-size: 1.22rem;
+        font-weight: 900;
+    }
+    .secretary-mode-table .study-cell,
+    .secretary-mode-table .coverage-cell {
+        padding: 14px 12px;
+    }
+    .secretary-mode-table .study-cell .cell-select,
+    .secretary-mode-table .coverage-cell .cell-select {
+        min-height: 48px;
+        padding: 8px 12px;
+        border-radius: 11px;
+        font-size: .98rem;
+        font-weight: 800;
+    }
+    .secretary-mode-table .attendance-cell {
+        padding: 10px 12px;
+        background: #f7fcfa;
+    }
+    .secretary-mode-table .secretary-control-form {
+        margin-top: 7px;
+    }
+    .secretary-mode-table .secretary-control-button {
+        min-height: 38px;
+        font-size: .82rem;
+    }
+    @media (max-width: 900px) and (min-width: 901px) {
+        .secretary-mode-table.notebook-stack {
+            overflow-x: hidden;
+        }
+        .secretary-mode-table.notebook-stack .table {
+            min-width: 0;
+        }
+        .secretary-mode-table.notebook-stack .encounter-summary-head,
+        .secretary-mode-table.notebook-stack .encounter-summary-cell {
+            display: none !important;
+        }
+        .secretary-mode-table.notebook-stack thead tr,
+        .secretary-mode-table.notebook-stack [data-encounter-row],
+        .secretary-mode-table.notebook-stack [data-encounter-row].is-collapsed {
+            grid-template-columns: 82px minmax(190px, 1.75fr) 112px 105px 118px minmax(170px, .8fr);
+        }
+        .secretary-mode-table.notebook-stack .time-cell { grid-column: 1; }
+        .secretary-mode-table.notebook-stack .patient-cell { grid-column: 2; }
+        .secretary-mode-table.notebook-stack .vitals-cell[data-label="DNI"] { grid-column: 3; }
+        .secretary-mode-table.notebook-stack .study-cell { grid-column: 4; }
+        .secretary-mode-table.notebook-stack .coverage-cell[data-label="Cobertura"] { grid-column: 5; }
+        .secretary-mode-table.notebook-stack .attendance-cell { grid-column: 6; }
+        .secretary-mode-table.notebook-stack .attendance-button {
+            min-height: 50px;
+            font-size: .92rem;
+        }
+    }
+    @media (max-width: 900px) {
+        .secretary-mode-table.notebook-stack .encounter-summary-head,
+        .secretary-mode-table.notebook-stack .encounter-summary-cell {
+            display: none !important;
+        }
+        .secretary-mode-table.notebook-stack [data-encounter-row],
+        .secretary-mode-table.notebook-stack [data-encounter-row].is-collapsed {
+            grid-template-columns: 86px minmax(0, 1fr);
+            grid-template-areas:
+                "time attendance"
+                "patient patient"
+                "dni study"
+                "coverage coverage";
+        }
+        .secretary-mode-table.notebook-stack .time-cell { grid-area: time; }
+        .secretary-mode-table.notebook-stack .patient-cell { grid-area: patient; }
+        .secretary-mode-table.notebook-stack .vitals-cell[data-label="DNI"] { grid-area: dni; }
+        .secretary-mode-table.notebook-stack .study-cell { grid-area: study; }
+        .secretary-mode-table.notebook-stack .coverage-cell[data-label="Cobertura"] { grid-area: coverage; }
+        .secretary-mode-table.notebook-stack .attendance-cell { grid-area: attendance; }
+    }
+
+
+/* ===== Agenda desktop layout (standard laptops keep the real table) ===== */
+@media (min-width: 901px) {
+    .agenda-card { padding: 16px 18px; }
+    .agenda-card .agenda-head { flex-direction: row; align-items: center; }
+    .agenda-card .responsive-table-wrap.notebook-stack {
+        overflow-x: auto;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: #fff;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .table {
+        display: table;
+        width: 100%;
+        min-width: 1280px;
+        border-collapse: collapse;
+        table-layout: fixed;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack thead th.col-time { width: 68px; }
+    .agenda-card .responsive-table-wrap.notebook-stack thead th.col-patient { width: 168px; }
+    .agenda-card .responsive-table-wrap.notebook-stack thead th.col-vitals { width: 92px; }
+    .agenda-card .responsive-table-wrap.notebook-stack thead th.col-result { width: 80px; }
+    .agenda-card .responsive-table-wrap.notebook-stack thead th.col-attendance { width: 88px; }
+    .agenda-card .responsive-table-wrap.notebook-stack thead th.col-status { width: 86px; }
+    .agenda-card .responsive-table-wrap.notebook-stack thead th.col-dni { width: 98px; }
+    .agenda-card .responsive-table-wrap.notebook-stack thead th.col-study { width: 100px; }
+    .agenda-card .responsive-table-wrap.notebook-stack thead th.col-coverage { width: 86px; }
+    .agenda-card .responsive-table-wrap.notebook-stack thead th.col-doctor { width: 142px; }
+    .agenda-card .responsive-table-wrap.notebook-stack thead th:last-child { width: 146px; }
+    .agenda-card .responsive-table-wrap.notebook-stack thead { display: table-header-group; }
+    .agenda-card .responsive-table-wrap.notebook-stack tbody { display: table-row-group; }
+    .agenda-card .responsive-table-wrap.notebook-stack thead tr { display: table-row; }
+    .agenda-card .responsive-table-wrap.notebook-stack [data-encounter-row],
+    .agenda-card .responsive-table-wrap.notebook-stack [data-encounter-row].is-collapsed {
+        display: table-row;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack thead th,
+    .agenda-card .responsive-table-wrap.notebook-stack [data-encounter-row] > td {
+        display: table-cell;
+        padding: 8px 7px;
+        vertical-align: middle;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack thead th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        font-size: .68rem;
+        line-height: 1.15;
+        text-align: left;
+        letter-spacing: .03em;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .encounter-summary-head,
+    .agenda-card .responsive-table-wrap.notebook-stack .encounter-summary-cell { display: none !important; }
+    .agenda-card .responsive-table-wrap.notebook-stack .wide-label { display: inline; }
+    .agenda-card .responsive-table-wrap.notebook-stack .compact-label { display: none; }
+    .agenda-card .responsive-table-wrap.notebook-stack .cell-input {
+        min-height: 34px;
+        padding: 6px 8px;
+        border-radius: 8px;
+        font-size: .82rem;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .cell-time {
+        width: 88px;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .patient-cell { min-width: 190px; }
+    .agenda-card .responsive-table-wrap.notebook-stack .patient-cell .cell-input { font-weight: 700; }
+    .agenda-card .responsive-table-wrap.notebook-stack .vitals-cell[data-label="DNI"] .inline-display {
+        font-size: .95rem;
+        font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .inline-pair { flex-wrap: nowrap; gap: 4px; }
+    .agenda-card .responsive-table-wrap.notebook-stack .cell-small {
+        width: 52px;
+        min-width: 52px;
+        padding: 6px 4px;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .vitals-save-button {
+        min-height: 28px;
+        padding: 4px 8px;
+        font-size: .7rem;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .result-input {
+        width: 84px;
+        min-width: 84px;
+        text-align: center;
+        font-weight: 800;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .attendance-button {
+        width: 100%;
+        min-height: 34px;
+        padding: 6px 8px;
+        font-size: .76rem;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions > div {
+        display: grid !important;
+        grid-template-columns: 1fr;
+        gap: 3px !important;
+        align-items: start;
+        min-width: 0 !important;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions .agenda-print-action { grid-column: 1; }
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions [data-report-form] { grid-column: 1; }
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions .agenda-row-links { grid-column: 1 / -1; }
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions [data-report-links] {
+        grid-column: 1 / -1;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1px 8px;
+        line-height: 1.25;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions [data-report-help] { grid-column: 1 / -1; line-height: 1.25; }
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions .button,
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions .button.small {
+        width: 100%;
+        min-height: 28px;
+        padding: 5px 7px;
+        font-size: .7rem;
+        line-height: 1.1;
+        border-radius: 8px;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .agenda-row-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 6px;
+        font-size: .72rem;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack [data-report-links] {
+        font-size: .72rem;
+        line-height: 1.3;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack [data-encounter-row] {
+        border-bottom: 1px solid var(--line);
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack [data-encounter-row]:hover { background: #f4fafc; }
+    .espirometrista-agenda .agenda-print-action .button { min-height: 34px; font-size: .78rem; }
+}
+
+@media (min-width: 901px) {
+    .agenda-card .responsive-table-wrap.notebook-stack [data-encounter-row] > td { padding: 6px 6px; }
+}
+
+@media (min-width: 901px) {
+    .agenda-card .responsive-table-wrap.notebook-stack .physician-search-hint { display: none; }
+    .agenda-card .responsive-table-wrap.notebook-stack td.result-cell { background: transparent; }
+    .agenda-card .responsive-table-wrap.notebook-stack .result-input {
+        background: #fff8d8;
+        border: 2px solid #e2bf4b;
+        font-weight: 800;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions [data-report-links] { font-size: .68rem; }
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions .muted { font-size: .68rem !important; }
+}
+
+@media (min-width: 901px) {
+    .agenda-card .responsive-table-wrap.notebook-stack .agenda-print-unavailable {
+        border: none;
+        padding: 0;
+        text-align: left;
+        font-size: .68rem;
+        line-height: 1.2;
+        background: transparent;
+    }
+}
+/* ===== Agenda responsive grid cards (2026-12) ===== */
+@media (min-width: 901px) {
+    .agenda-card .responsive-table-wrap.notebook-stack {
+        overflow: visible;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+        padding: 0;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .table {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        border-collapse: separate;
+        table-layout: auto;
+        background: transparent;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack thead { display: none; }
+    .agenda-card .responsive-table-wrap.notebook-stack tbody {
+        display: grid;
+        gap: 9px;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack tbody tr:not([data-encounter-row]) {
+        display: block;
+        padding: 18px;
+        border: 1px dashed #c7dce4;
+        border-radius: 14px;
+        background: #f9fcfd;
+        color: var(--muted);
+        text-align: center;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack tbody tr:not([data-encounter-row]) td {
+        display: block;
+        padding: 0;
+        border: 0;
+        background: transparent;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack [data-encounter-row],
+    .agenda-card .responsive-table-wrap.notebook-stack [data-encounter-row].is-collapsed {
+        display: grid;
+        grid-template-columns:
+            minmax(78px, .58fr) minmax(0, .82fr) minmax(0, .86fr) minmax(0, 1.05fr)
+            minmax(0, .88fr) minmax(0, .78fr) minmax(0, 1.32fr) minmax(0, .9fr)
+            minmax(0, .8fr) minmax(0, 1.05fr);
+        grid-template-areas:
+            "time patient patient dni study coverage doctor attendance status actions"
+            "time rest rest bronco post post result result result actions";
+        gap: 8px;
+        align-items: stretch;
+        padding: 10px 12px;
+        border: 1px solid #cfdee5;
+        border-radius: 14px;
+        background: #fff;
+        box-shadow: 0 2px 8px rgba(16, 43, 60, .04);
+        transition: border-color .14s ease, box-shadow .14s ease;
+    }
+    .agenda-card.secretary-agenda .responsive-table-wrap.notebook-stack [data-encounter-row],
+    .agenda-card.secretary-agenda .responsive-table-wrap.notebook-stack [data-encounter-row].is-collapsed {
+        grid-template-columns:
+            minmax(76px, .62fr) minmax(0, 1.15fr) minmax(0, 1.2fr) minmax(0, 1fr)
+            minmax(0, .95fr) minmax(0, .95fr) minmax(0, 1.25fr);
+        grid-template-areas: "time patient patient dni study coverage attendance";
+    }
+    .espirometrista-agenda .responsive-table-wrap.notebook-stack [data-encounter-row],
+    .espirometrista-agenda .responsive-table-wrap.notebook-stack [data-encounter-row].is-collapsed {
+        grid-template-columns:
+            minmax(78px, .58fr) minmax(0, .82fr) minmax(0, .86fr) minmax(0, 1.05fr)
+            minmax(0, .88fr) minmax(0, .78fr) minmax(0, 1.32fr) minmax(0, .9fr)
+            minmax(0, 1.1fr);
+        grid-template-areas:
+            "time patient patient dni study coverage doctor attendance actions"
+            "time rest rest bronco post post result result actions";
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack [data-encounter-row]:hover {
+        border-color: #9fc3d0;
+        background: #fff;
+        box-shadow: 0 6px 18px rgba(16, 43, 60, .08);
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack [data-encounter-row][data-review-state="awaiting-review"] { border-left: 4px solid #ec8b20; }
+    .agenda-card .responsive-table-wrap.notebook-stack [data-encounter-row][data-review-state="result-ready"] { border-left: 4px solid #28a35e; }
+    .agenda-card .responsive-table-wrap.notebook-stack .encounter-summary-cell { display: none !important; }
+    .agenda-card .responsive-table-wrap.notebook-stack [data-encounter-row] > td {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        align-items: stretch;
+        justify-content: flex-start;
+        width: auto;
+        min-width: 0;
+        max-width: none;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        box-shadow: none;
+        font-size: .8rem;
+        vertical-align: top;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack [data-encounter-row] > td::before {
+        content: attr(data-label);
+        display: block;
+        min-height: 11px;
+        color: #5f7785;
+        font-size: .6rem;
+        font-weight: 800;
+        letter-spacing: .055em;
+        line-height: 1.1;
+        text-transform: uppercase;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .time-cell {
+        grid-area: time;
+        align-items: center;
+        padding: 6px 5px;
+        border-radius: 10px;
+        background: #eef7fb;
+        box-shadow: none !important;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .time-cell .inline-cell-form { width: 100%; }
+    .agenda-card .responsive-table-wrap.notebook-stack .time-cell .cell-time {
+        width: 100%;
+        min-width: 0;
+        min-height: 36px;
+        padding: 5px 2px;
+        border-radius: 9px;
+        font-size: .82rem;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        text-align: center;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .patient-cell { grid-area: patient; }
+    .agenda-card .responsive-table-wrap.notebook-stack .patient-inline-form {
+        display: block;
+        width: 100%;
+        max-width: 100%;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .patient-cell .cell-name {
+        width: 100%;
+        min-width: 0;
+        min-height: 36px;
+        padding: 6px 9px;
+        border-left: 4px solid #2f6fbb;
+        font-weight: 800;
+        font-size: .86rem;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .patient-inline-dni { display: none; }
+    .agenda-card .responsive-table-wrap.notebook-stack .vitals-cell[data-label="DNI"] { grid-area: dni; }
+    .agenda-card .responsive-table-wrap.notebook-stack .vitals-cell[data-label="DNI"] .inline-edit { width: 100%; }
+    .agenda-card .responsive-table-wrap.notebook-stack .vitals-cell[data-label="DNI"] .inline-display {
+        display: flex;
+        align-items: center;
+        width: 100%;
+        min-height: 36px;
+        padding: 5px 8px;
+        border: 1px solid #cfe0e8;
+        border-radius: 9px;
+        background: #f7fbfd;
+        font-size: .84rem;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .vitals-cell[data-label="DNI"] .inline-form { width: 100%; gap: 4px; }
+    .agenda-card .responsive-table-wrap.notebook-stack .vitals-cell[data-label="DNI"] .inline-input { width: 100%; min-width: 0; min-height: 36px; padding: 5px 7px; }
+    .agenda-card .responsive-table-wrap.notebook-stack .vitals-cell[data-label="DNI"] .inline-save { padding: 6px 8px; font-size: .72rem; }
+    .agenda-card .responsive-table-wrap.notebook-stack .study-cell { grid-area: study; }
+    .agenda-card .responsive-table-wrap.notebook-stack .coverage-cell[data-label="Cobertura"] { grid-area: coverage; }
+    .agenda-card .responsive-table-wrap.notebook-stack .coverage-cell[data-label="Dr. deriva"] { grid-area: doctor; }
+    .agenda-card .responsive-table-wrap.notebook-stack td[data-label="SO2 / FC reposo"] { grid-area: rest; }
+    .agenda-card .responsive-table-wrap.notebook-stack .bronchodilator-cell { grid-area: bronco; }
+    .agenda-card .responsive-table-wrap.notebook-stack td[data-label="SO2 / FC post"] { grid-area: post; }
+    .agenda-card .responsive-table-wrap.notebook-stack .result-cell { grid-area: result; }
+    .agenda-card .responsive-table-wrap.notebook-stack .attendance-cell { grid-area: attendance; min-width: 0; }
+    .agenda-card .responsive-table-wrap.notebook-stack .status-cell { grid-area: status; }
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions { grid-area: actions; }
+    .agenda-card .responsive-table-wrap.notebook-stack .inline-cell-form { width: 100%; }
+    .agenda-card .responsive-table-wrap.notebook-stack .cell-input,
+    .agenda-card .responsive-table-wrap.notebook-stack .cell-select,
+    .agenda-card .responsive-table-wrap.notebook-stack .cell-name,
+    .agenda-card .responsive-table-wrap.notebook-stack .physician-search-input,
+    .agenda-card .responsive-table-wrap.notebook-stack .result-input {
+        width: 100%;
+        min-width: 0;
+        min-height: 36px;
+        padding: 6px 8px;
+        border-radius: 9px;
+        font-size: .8rem;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .physician-search-wrap { width: 100%; min-width: 0; }
+    .agenda-card .responsive-table-wrap.notebook-stack .physician-search-hint { display: none; }
+    .agenda-card .responsive-table-wrap.notebook-stack .vitals-manual-group { width: 100%; min-width: 0; gap: 3px; }
+    .agenda-card .responsive-table-wrap.notebook-stack .inline-pair {
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 3px;
+        width: 100%;
+        min-width: 0;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .inline-pair span { color: #6d8592; font-size: .72rem; flex: 0 0 auto; }
+    .agenda-card .responsive-table-wrap.notebook-stack .inline-pair .cell-small {
+        flex: 1 1 0;
+        width: 0;
+        min-width: 0;
+        padding: 5px 2px;
+        font-size: .78rem;
+        text-align: center;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .vitals-save-button {
+        width: 100%;
+        min-height: 24px;
+        padding: 3px 6px;
+        border: 1px solid #b9d5e0;
+        border-radius: 8px;
+        background: #eaf5f8;
+        color: #0c5770;
+        box-shadow: none;
+        font-size: .66rem;
+        font-weight: 800;
+        line-height: 1;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .vitals-save-button:hover {
+        background: #d9eef4;
+        filter: none;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .bronchodilator-reminder { width: 100%; gap: 2px; }
+    .agenda-card .responsive-table-wrap.notebook-stack .bronchodilator-reminder .button.small {
+        width: 100%;
+        min-height: 32px;
+        padding: 5px 6px;
+        border-radius: 9px;
+        font-size: .72rem;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .bronchodilator-reminder-label { font-size: .62rem; line-height: 1.1; }
+    .agenda-card .responsive-table-wrap.notebook-stack .result-input {
+        background: #fff8d8;
+        border: 2px solid #e2bf4b;
+        color: #4b3900;
+        font-weight: 800;
+        text-align: center;
+        text-transform: uppercase;
+        max-width: 132px;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .attendance-button {
+        width: 100%;
+        min-height: 36px;
+        padding: 6px 8px;
+        border-radius: 10px;
+        font-size: .76rem;
+        font-weight: 800;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .secretary-control-form { margin-top: 5px; }
+    .agenda-card .responsive-table-wrap.notebook-stack .secretary-control-button {
+        min-height: 30px;
+        padding: 4px 6px;
+        font-size: .7rem;
+        line-height: 1.15;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .status-badge {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        min-height: 36px;
+        padding: 6px 8px;
+        border-radius: 10px;
+        font-size: .72rem;
+        line-height: 1.1;
+        white-space: normal;
+        text-align: center;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions {
+        padding: 6px 7px;
+        border-radius: 10px;
+        background: #f5fafc;
+        border: 1px solid #e1edf2;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions::before { margin-bottom: 1px; }
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions > div {
+        display: grid !important;
+        grid-template-columns: 1fr;
+        gap: 4px !important;
+        align-items: start;
+        min-width: 0 !important;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions .agenda-print-action,
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions [data-report-form] { width: 100%; }
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions .button,
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions .button.small {
+        width: 100%;
+        min-height: 27px;
+        padding: 4px 6px;
+        border-radius: 8px;
+        font-size: .68rem;
+        line-height: 1.15;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions .agenda-print-unavailable {
+        display: block;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        font-size: .66rem;
+        line-height: 1.2;
+        text-align: left;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions .agenda-row-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 5px;
+        font-size: .68rem;
+        line-height: 1.3;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions [data-delete-form] { display: inline !important; }
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions .link-button { font-size: .68rem; }
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions [data-report-links] {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1px 6px;
+        font-size: .66rem;
+        line-height: 1.25;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions [data-report-links] div { display: inline; }
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions [data-report-help],
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions .muted {
+        font-size: .64rem !important;
+        line-height: 1.2;
+    }
+    .espirometrista-agenda .responsive-table-wrap.notebook-stack [data-encounter-row] > td.time-cell {
+        box-shadow: none !important;
+    }
+}
+
+@media (max-width: 900px) {
+    .agenda-card .responsive-table-wrap.notebook-stack {
+        overflow: visible;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+        padding: 0;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .table {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        border-collapse: separate;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack thead { display: none; }
+    .agenda-card .responsive-table-wrap.notebook-stack tbody { display: grid; gap: 10px; }
+    .agenda-card .responsive-table-wrap.notebook-stack tbody tr:not([data-encounter-row]) {
+        display: block;
+        padding: 16px;
+        border: 1px dashed #c7dce4;
+        border-radius: 14px;
+        background: #f9fcfd;
+        color: var(--muted);
+        text-align: center;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack tbody tr:not([data-encounter-row]) td {
+        display: block;
+        padding: 0;
+        border: 0;
+        background: transparent;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack [data-encounter-row],
+    .agenda-card .responsive-table-wrap.notebook-stack [data-encounter-row].is-collapsed {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-areas:
+            "summary summary"
+            "time attendance"
+            "patient patient"
+            "dni study"
+            "coverage doctor"
+            "rest bronco"
+            "post result"
+            "status status"
+            "actions actions";
+        gap: 8px 10px;
+        align-items: start;
+        padding: 10px 12px 12px;
+        border: 1px solid #cfdee5;
+        border-radius: 14px;
+        background: #fff;
+        box-shadow: 0 2px 8px rgba(16, 43, 60, .05);
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack [data-encounter-row].is-collapsed {
+        grid-template-areas: "summary summary";
+    }
+    .agenda-card.secretary-agenda .responsive-table-wrap.notebook-stack [data-encounter-row],
+    .agenda-card.secretary-agenda .responsive-table-wrap.notebook-stack [data-encounter-row].is-collapsed {
+        grid-template-areas:
+            "time attendance"
+            "patient patient"
+            "dni study"
+            "coverage coverage";
+    }
+    .agenda-card:not(.secretary-agenda) .responsive-table-wrap.notebook-stack [data-encounter-row].is-collapsed > td:not(.encounter-summary-cell) {
+        display: none !important;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack [data-encounter-row] > td {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        align-items: stretch;
+        justify-content: flex-start;
+        width: auto;
+        min-width: 0;
+        max-width: none;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        box-shadow: none;
+        font-size: .86rem;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack [data-encounter-row] > td::before {
+        content: attr(data-label);
+        display: block;
+        color: #5f7785;
+        font-size: .64rem;
+        font-weight: 800;
+        letter-spacing: .055em;
+        line-height: 1.1;
+        text-transform: uppercase;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .encounter-summary-cell {
+        display: block !important;
+        grid-area: summary;
+        padding: 2px 0 8px !important;
+        border-bottom: 1px solid #e4eef2 !important;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .encounter-summary-cell::before { content: none !important; display: none !important; }
+    .agenda-card .responsive-table-wrap.notebook-stack .encounter-summary-top { align-items: flex-start; }
+    .agenda-card .responsive-table-wrap.notebook-stack .encounter-summary-name { font-size: 1rem; line-height: 1.2; }
+    .agenda-card .responsive-table-wrap.notebook-stack .encounter-summary-toggle { min-width: 72px; padding: 5px 9px; font-size: .74rem; }
+    .agenda-card .responsive-table-wrap.notebook-stack .time-cell { grid-area: time; }
+    .agenda-card .responsive-table-wrap.notebook-stack .patient-cell { grid-area: patient; }
+    .agenda-card .responsive-table-wrap.notebook-stack .vitals-cell[data-label="DNI"] { grid-area: dni; }
+    .agenda-card .responsive-table-wrap.notebook-stack .study-cell { grid-area: study; }
+    .agenda-card .responsive-table-wrap.notebook-stack .coverage-cell[data-label="Cobertura"] { grid-area: coverage; }
+    .agenda-card .responsive-table-wrap.notebook-stack .coverage-cell[data-label="Dr. deriva"] { grid-area: doctor; }
+    .agenda-card .responsive-table-wrap.notebook-stack td[data-label="SO2 / FC reposo"] { grid-area: rest; }
+    .agenda-card .responsive-table-wrap.notebook-stack .bronchodilator-cell { grid-area: bronco; }
+    .agenda-card .responsive-table-wrap.notebook-stack td[data-label="SO2 / FC post"] { grid-area: post; }
+    .agenda-card .responsive-table-wrap.notebook-stack .result-cell { grid-area: result; }
+    .agenda-card .responsive-table-wrap.notebook-stack .attendance-cell { grid-area: attendance; min-width: 0; }
+    .agenda-card .responsive-table-wrap.notebook-stack .status-cell { grid-area: status; }
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions { grid-area: actions; }
+    .agenda-card .responsive-table-wrap.notebook-stack .inline-cell-form { width: 100%; }
+    .agenda-card .responsive-table-wrap.notebook-stack .patient-inline-form { display: block; width: 100%; }
+    .agenda-card .responsive-table-wrap.notebook-stack .patient-inline-dni { display: none; }
+    .agenda-card .responsive-table-wrap.notebook-stack .cell-input,
+    .agenda-card .responsive-table-wrap.notebook-stack .cell-select,
+    .agenda-card .responsive-table-wrap.notebook-stack .cell-name,
+    .agenda-card .responsive-table-wrap.notebook-stack .cell-time,
+    .agenda-card .responsive-table-wrap.notebook-stack .physician-search-input,
+    .agenda-card .responsive-table-wrap.notebook-stack .result-input,
+    .agenda-card .responsive-table-wrap.notebook-stack .inline-input {
+        width: 100%;
+        min-width: 0;
+        min-height: 40px;
+        padding: 8px 10px;
+        border-radius: 10px;
+        font-size: .9rem;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .patient-cell .cell-name { border-left: 4px solid #2f6fbb; font-weight: 800; }
+    .agenda-card .responsive-table-wrap.notebook-stack .physician-search-wrap { width: 100%; min-width: 0; }
+    .agenda-card .responsive-table-wrap.notebook-stack .physician-search-hint { display: none; }
+    .agenda-card .responsive-table-wrap.notebook-stack .vitals-cell[data-label="DNI"] .inline-edit { width: 100%; }
+    .agenda-card .responsive-table-wrap.notebook-stack .vitals-cell[data-label="DNI"] .inline-display {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        min-height: 40px;
+        padding: 6px 8px;
+        border: 1px solid #cfe0e8;
+        border-radius: 10px;
+        background: #f7fbfd;
+        font-size: .92rem;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        text-align: center;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .inline-form { flex-wrap: nowrap; width: 100%; gap: 4px; }
+    .agenda-card .responsive-table-wrap.notebook-stack .inline-input { flex: 1 1 auto; }
+    .agenda-card .responsive-table-wrap.notebook-stack .inline-save { padding: 8px 10px; font-size: .78rem; border-radius: 9px; }
+    .agenda-card .responsive-table-wrap.notebook-stack .vitals-manual-group { width: 100%; gap: 5px; }
+    .agenda-card .responsive-table-wrap.notebook-stack .inline-pair { gap: 4px; align-items: center; width: 100%; }
+    .agenda-card .responsive-table-wrap.notebook-stack .inline-pair span { flex: 0 0 auto; color: #6d8592; }
+    .agenda-card .responsive-table-wrap.notebook-stack .inline-pair .cell-small {
+        flex: 1 1 0;
+        width: 0;
+        min-width: 0;
+        padding: 7px 2px;
+        font-size: .86rem;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .vitals-save-button {
+        width: 100%;
+        min-height: 34px;
+        padding: 5px 8px;
+        border: 1px solid #b9d5e0;
+        background: #eaf5f8;
+        color: #0c5770;
+        box-shadow: none;
+        font-size: .76rem;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .bronchodilator-reminder { gap: 4px; }
+    .agenda-card .responsive-table-wrap.notebook-stack .bronchodilator-reminder .button.small {
+        width: 100%;
+        min-height: 40px;
+        padding: 6px 8px;
+        border-radius: 10px;
+        font-size: .8rem;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .bronchodilator-reminder-label { font-size: .68rem; }
+    .agenda-card .responsive-table-wrap.notebook-stack .result-input {
+        min-width: 0;
+        max-width: none;
+        border: 2px solid #e2bf4b;
+        background: #fff8d8;
+        color: #4b3900;
+        font-weight: 800;
+        text-align: center;
+        text-transform: uppercase;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .attendance-button {
+        width: 100%;
+        min-height: 40px;
+        padding: 7px 8px;
+        font-size: .82rem;
+        font-weight: 800;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .secretary-control-form { margin-top: 5px; }
+    .agenda-card .responsive-table-wrap.notebook-stack .secretary-control-button { min-height: 36px; font-size: .76rem; }
+    .agenda-card .responsive-table-wrap.notebook-stack .status-badge {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        min-height: 36px;
+        padding: 6px 8px;
+        font-size: .76rem;
+        white-space: normal;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions {
+        padding-top: 10px;
+        border-top: 1px dashed #d6e4e9;
+        margin-top: 2px;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions > div {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px !important;
+        min-width: 0 !important;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions .agenda-print-action,
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions [data-report-form] { min-width: 0; }
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions .button,
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions .button.small {
+        width: 100%;
+        min-height: 38px;
+        padding: 6px 8px;
+        border-radius: 9px;
+        font-size: .78rem;
+        line-height: 1.15;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions .agenda-print-unavailable {
+        display: flex;
+        align-items: center;
+        min-height: 38px;
+        padding: 6px 8px;
+        border: 1px dashed #cbdbe2;
+        border-radius: 9px;
+        background: #f8fbfc;
+        color: var(--muted);
+        font-size: .72rem;
+        line-height: 1.2;
+        text-align: left;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions .agenda-row-links {
+        grid-column: 1 / -1;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 7px;
+        font-size: .78rem;
+        line-height: 1.3;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions [data-delete-form] { display: inline !important; }
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions [data-report-links] {
+        grid-column: 1 / -1;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 10px;
+        font-size: .76rem;
+        line-height: 1.3;
+    }
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions [data-report-links] div { display: inline; }
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions [data-report-help],
+    .agenda-card .responsive-table-wrap.notebook-stack .td-actions .muted { font-size: .72rem !important; line-height: 1.3; }
+    .agenda-card .responsive-table-wrap.notebook-stack [data-encounter-row] > td.time-cell { box-shadow: none !important; }
+    .agenda-card .responsive-table-wrap.notebook-stack [data-encounter-row] > td.time-cell::before { content: attr(data-label); }
+}

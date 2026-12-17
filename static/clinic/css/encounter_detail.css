@@ -1,0 +1,15 @@
+.encounter-pill-soft {
+        display:inline-flex;
+        align-items:center;
+        padding:6px 10px;
+        border-radius:999px;
+        border:1px solid rgba(23,49,63,.12);
+        background:rgba(246,248,249,.96);
+        color:#23495d;
+        font-weight:800;
+    }
+    .encounter-pill-soft.ok {
+        background: rgba(223,246,233,.95);
+        color: #126f44;
+        border-color: rgba(18,111,68,.2);
+    }

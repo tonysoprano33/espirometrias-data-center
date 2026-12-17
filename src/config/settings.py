@@ -45,9 +45,24 @@ def postgres_url_config(database_url):
     }
 
 
+IS_PRODUCTION = (
+    os.getenv("VERCEL", "").lower() in {"1", "true"}
+    or os.getenv("RENDER", "").lower() in {"1", "true"}
+    or os.getenv("APP_ENV", "").lower() == "production"
+)
+
+
+def env_flag(name, default=False):
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return bool(default)
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
 def build_database_config():
-    if env_value("FORCE_LOCAL_QA", "False").lower() == "true":
+    if env_flag("FORCE_LOCAL_QA"):
         return sqlite_database_config()
+    require_database = env_flag("REQUIRE_DATABASE", IS_PRODUCTION)
     database_url = env_value("DATABASE_URL") or env_value("POSTGRES_URL") or env_value("POSTGRES_URL_NON_POOLING")
     if database_url:
         return postgres_url_config(database_url)
@@ -69,7 +84,7 @@ def build_database_config():
             if not value
         ]
         if missing:
-            if env_value("REQUIRE_DATABASE", "False").lower() == "true":
+            if require_database:
                 raise ImproperlyConfigured(
                     "PostgreSQL environment variables are incomplete. "
                     f"Missing: {', '.join(missing)}. "
@@ -89,15 +104,15 @@ def build_database_config():
             },
         }
 
+    if require_database:
+        raise ImproperlyConfigured(
+            "REQUIRE_DATABASE is enabled but no PostgreSQL configuration was provided. "
+            "Set DATABASE_URL (Supabase Session Pooler recommended) or DB_NAME/DB_USER/DB_PASSWORD/DB_HOST."
+        )
     return sqlite_database_config()
 
 SECRET_KEY = os.getenv("SECRET_KEY", "dev-secret-key-change-me")
 DEBUG = os.getenv("DEBUG", "True").lower() == "true"
-IS_PRODUCTION = (
-    os.getenv("VERCEL", "").lower() in {"1", "true"}
-    or os.getenv("RENDER", "").lower() in {"1", "true"}
-    or os.getenv("APP_ENV", "").lower() == "production"
-)
 ALLOWED_HOSTS = [
     host.strip() for host in os.getenv("ALLOWED_HOSTS", "127.0.0.1,localhost,testserver").split(",") if host.strip()
 ]
@@ -122,6 +137,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "django.middleware.gzip.GZipMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -130,6 +146,7 @@ MIDDLEWARE = [
     "clinic.realtime.ClinicRealtimeInvalidationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "clinic.middleware.SecurityHeadersMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -192,9 +209,29 @@ CLINIC_CLIENT_VERSION = (
     env_value("VERCEL_GIT_COMMIT_SHA")
     or env_value("CLINIC_CLIENT_VERSION", "local-dev")
 )
+CLINIC_SPECULATION_RULES = env_flag("CLINIC_SPECULATION_RULES", False)
+LOCAL_QA = env_flag("FORCE_LOCAL_QA")
+USE_SUPABASE_STORAGE_REQUESTED = env_flag("USE_SUPABASE_STORAGE", True)
+REQUIRE_SUPABASE_STORAGE = env_flag("REQUIRE_SUPABASE_STORAGE", bool(os.getenv("VERCEL")))
+if not LOCAL_QA and env_flag("USE_SUPABASE_STORAGE", False) and (
+    not SUPABASE_URL or not SUPABASE_STORAGE_API_KEY
+):
+    raise ImproperlyConfigured(
+        "USE_SUPABASE_STORAGE is enabled but SUPABASE_URL or SUPABASE_SECRET_KEY is missing."
+    )
+if REQUIRE_SUPABASE_STORAGE and not LOCAL_QA:
+    if not SUPABASE_URL or not SUPABASE_STORAGE_API_KEY:
+        raise ImproperlyConfigured(
+            "REQUIRE_SUPABASE_STORAGE is enabled but Supabase Storage credentials are missing "
+            "(SUPABASE_URL + SUPABASE_SECRET_KEY/SUPABASE_SERVICE_ROLE_KEY)."
+        )
+    if not USE_SUPABASE_STORAGE_REQUESTED:
+        raise ImproperlyConfigured(
+            "REQUIRE_SUPABASE_STORAGE is enabled but USE_SUPABASE_STORAGE is disabled."
+        )
 USE_SUPABASE_STORAGE = (
-    env_value("FORCE_LOCAL_QA", "False").lower() != "true"
-    and env_value("USE_SUPABASE_STORAGE", "True").lower() == "true"
+    not LOCAL_QA
+    and USE_SUPABASE_STORAGE_REQUESTED
     and bool(SUPABASE_URL)
     and bool(SUPABASE_STORAGE_API_KEY)
 )
@@ -225,7 +262,37 @@ SECURE_HSTS_PRELOAD = False
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "same-origin"
 X_FRAME_OPTIONS = "DENY"
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = "Lax"
+SESSION_COOKIE_HTTPONLY = True
+CSRF_COOKIE_HTTPONLY = False
 AUTO_PURGE_RECYCLE_BIN = os.getenv("AUTO_PURGE_RECYCLE_BIN", "False").lower() == "true"
+try:
+    RECYCLE_BIN_RETENTION_DAYS = max(1, int(env_value("RECYCLE_BIN_RETENTION_DAYS", "30") or "30"))
+except ValueError:
+    RECYCLE_BIN_RETENTION_DAYS = 30
+CLINIC_ANALYSIS_MODE = env_value("CLINIC_ANALYSIS_MODE", "sync").lower()
+if CLINIC_ANALYSIS_MODE not in {"sync", "queue"}:
+    CLINIC_ANALYSIS_MODE = "sync"
+try:
+    CLINIC_ANALYSIS_STALE_MINUTES = max(1, int(env_value("CLINIC_ANALYSIS_STALE_MINUTES", "15") or "15"))
+except ValueError:
+    CLINIC_ANALYSIS_STALE_MINUTES = 15
+REDIS_URL = env_value("REDIS_URL") or env_value("UPSTASH_REDIS_URL")
+if REDIS_URL:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": REDIS_URL,
+        }
+    }
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "clinic-rate-limit",
+        }
+    }
 
 if IS_PRODUCTION and (DEBUG or SECRET_KEY == "dev-secret-key-change-me"):
     raise RuntimeError("Produccion requiere DEBUG=False y un SECRET_KEY seguro.")

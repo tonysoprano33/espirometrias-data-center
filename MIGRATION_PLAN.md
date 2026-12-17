@@ -1,6 +1,11 @@
 # Migracion completa a Next.js + Supabase
 
-**Estado:** propuesta de Fase 1.  
+> **Decision 2026-12-16:** propuesta **congelada / no aprobada**. La aplicacion
+> Django (`src/`) es el frontend y backend oficial; `frontend-next/` queda como
+> maqueta historica sin despliegue. Ver `docs/AUDIT-2026-12-16.md` (seccion 5).
+> Este documento se conserva solo como antecedente de evaluacion.
+
+**Estado:** propuesta de Fase 1 (congelada).  
 **Fecha:** 2026-07-28.  
 **Alcance de este documento:** analisis y planificacion. No autoriza cambios de codigo, datos, DNS, Vercel, Supabase ni produccion.
 

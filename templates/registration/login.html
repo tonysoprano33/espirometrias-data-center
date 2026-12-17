@@ -1,9 +1,10 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Ingresar | Clinica Espiro{% endblock %}
 
 {% block content %}
-<section class="hero">
+<section class="hero login-hero">
     <article class="card">
         <p class="pill">Accesos de trabajo</p>
         <h1 class="hero-title">Cada puesto entra siempre a su propia vista.</h1>
@@ -24,24 +25,13 @@
                 <label for="id_username">Usuario</label>
                 {{ form.username }}
             </div>
-            <div class="field" style="margin-top:12px;">
+            <div class="field mt-12">
                 <label for="id_password">Clave</label>
                 {{ form.password }}
             </div>
-            <button class="button" type="submit" style="margin-top:16px;">Entrar</button>
+            <button class="button mt-16" type="submit">Entrar</button>
         </form>
-        <script>
-            (() => {
-                const username = document.getElementById("id_username");
-                const password = document.getElementById("id_password");
-                document.querySelectorAll("[data-role-login]").forEach((button) => {
-                    button.addEventListener("click", () => {
-                        username.value = button.dataset.roleLogin;
-                        password.focus();
-                    });
-                });
-            })();
-        </script>
+        <script src="{% static 'clinic/js/login-1.js' %}?v={{ clinic_client_version|urlencode }}" defer></script>
     </article>
 </section>
 {% endblock %}

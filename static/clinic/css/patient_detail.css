@@ -1,0 +1,209 @@
+.patient-ops-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 18px;
+    }
+    .patient-ops-card {
+        padding: 14px 16px;
+        border-radius: 16px;
+        border: 1px solid rgba(23,49,63,.08);
+        background: rgba(255,255,255,.9);
+    }
+    .patient-ops-card strong {
+        display: block;
+        font-size: 1.8rem;
+        margin-top: 4px;
+    }
+    .timeline-list {
+        display: grid;
+        gap: 12px;
+    }
+    .timeline-item {
+        padding: 14px 16px;
+        border-radius: 16px;
+        border: 1px solid rgba(23,49,63,.08);
+        background: rgba(255,255,255,.84);
+    }
+    .timeline-item strong {
+        display: block;
+    }
+    .patient-action-stack {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-top: 6px;
+    }
+    .patient-action-stack form {
+        display: inline-flex;
+        margin: 0;
+    }
+    .patient-action-stack a,
+    .patient-action-stack button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 34px;
+        padding: 0 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(23,49,63,.14);
+        background: rgba(255,255,255,.96);
+        color: var(--primary);
+        text-decoration: none;
+        font-weight: 700;
+        font-family: inherit;
+        font-size: .95rem;
+        cursor: pointer;
+    }
+    .patient-action-stack button.primary {
+        background: #0f7c95;
+        border-color: #0f7c95;
+        color: #fff;
+        box-shadow: 0 8px 18px rgba(15, 124, 149, .16);
+    }
+    .patient-action-stack button.mutual {
+        background: #f3fbff;
+        border-color: rgba(30, 139, 178, .28);
+        color: #12627a;
+    }
+    .patient-action-stack button.danger {
+        background: rgba(209, 91, 43, .08);
+        border-color: rgba(209, 91, 43, .24);
+        color: #b1522b;
+    }
+    .patient-action-stack button:disabled {
+        cursor: not-allowed;
+        opacity: .55;
+        box-shadow: none;
+    }
+    .walk-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 10px;
+        border-radius: 999px;
+        font-weight: 800;
+        font-size: .88rem;
+        margin-top: 6px;
+    }
+    .walk-badge.ok {
+        background: rgba(32, 149, 95, .12);
+        color: #1f7a51;
+        border: 1px solid rgba(32, 149, 95, .22);
+    }
+    .walk-badge.alert {
+        background: rgba(209, 91, 43, .12);
+        color: #b1522b;
+        border: 1px solid rgba(209, 91, 43, .24);
+    }
+    .patient-upload-grid {
+        display: grid;
+        grid-template-columns: 1.3fr .9fr 1fr auto;
+        gap: 10px;
+        align-items: end;
+    }
+    .timeline-meta {
+        color: var(--muted);
+        font-size: .9rem;
+        margin-top: 4px;
+    }
+    .progression-card {
+        margin-top: 18px;
+        padding: 20px;
+        border: 1px solid rgba(19, 124, 149, .18);
+        border-radius: 20px;
+        background: linear-gradient(135deg, #f6fdff, #edf8f6);
+    }
+    .progression-overview {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        flex-wrap: wrap;
+        margin: 14px 0 18px;
+    }
+    .progression-overview strong {
+        color: #0f5a5f;
+        font-size: 1.3rem;
+    }
+    .progression-visits {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+    }
+    .progression-visit {
+        min-width: 0;
+        padding: 14px;
+        border: 1px solid rgba(23,49,63,.10);
+        border-radius: 16px;
+        background: rgba(255,255,255,.92);
+    }
+    .progression-visit.is-latest {
+        border-color: rgba(23,138,85,.34);
+        box-shadow: inset 0 0 0 1px rgba(23,138,85,.08);
+    }
+    .progression-visit small {
+        display: block;
+        color: #58717f;
+        font-weight: 800;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+    }
+    .progression-visit h3 {
+        margin: 8px 0 3px;
+        color: #113146;
+        font-size: 1.05rem;
+    }
+    .progression-code {
+        display: inline-flex;
+        margin: 8px 0 10px;
+        padding: 4px 9px;
+        border-radius: 999px;
+        background: #e8f5ff;
+        color: #12627a;
+        font-weight: 900;
+    }
+    .progression-metrics {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 7px;
+    }
+    .progression-metrics div {
+        padding: 7px;
+        border-radius: 10px;
+        background: #f4f8fa;
+        color: #58717f;
+        font-size: .76rem;
+    }
+    .progression-metrics strong {
+        display: block;
+        margin-top: 2px;
+        color: #113146;
+        font-size: .95rem;
+    }
+    @media (max-width: 1280px) {
+        .patient-ops-grid {
+            grid-template-columns: 1fr 1fr;
+        }
+    }
+    @media (max-width: 960px) {
+        .patient-ops-grid {
+            grid-template-columns: 1fr 1fr;
+        }
+        .patient-upload-grid {
+            grid-template-columns: 1fr 1fr;
+        }
+        .progression-visits {
+            grid-template-columns: 1fr 1fr;
+        }
+    }
+    @media (max-width: 640px) {
+        .patient-ops-grid {
+            grid-template-columns: 1fr;
+        }
+        .patient-upload-grid {
+            grid-template-columns: 1fr;
+        }
+        .progression-visits {
+            grid-template-columns: 1fr;
+        }
+    }

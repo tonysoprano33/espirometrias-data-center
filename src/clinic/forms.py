@@ -23,6 +23,9 @@ from .models import (
 
 MAX_CLINICAL_UPLOAD_BYTES = 15 * 1024 * 1024
 MAX_CLINICAL_IMAGE_PIXELS = 40_000_000
+MAX_CLINICAL_DOCUMENT_ENTRIES = 2000
+MAX_CLINICAL_DOCUMENT_UNCOMPRESSED_BYTES = 50 * 1024 * 1024
+MAX_CLINICAL_DOCUMENT_COMPRESSION_RATIO = 200
 
 
 def validate_clinical_upload(uploaded, *, allow_documents=False):
@@ -51,7 +54,30 @@ def validate_clinical_upload(uploaded, *, allow_documents=False):
         elif allow_documents and extension in {".docx", ".odt"}:
             try:
                 with zipfile.ZipFile(uploaded) as archive:
+                    entries = archive.infolist()
+                    if len(entries) > MAX_CLINICAL_DOCUMENT_ENTRIES:
+                        raise forms.ValidationError("El documento contiene demasiados archivos internos.")
+                    total_uncompressed = 0
+                    for entry in entries:
+                        if entry.flag_bits & 0x1:
+                            raise forms.ValidationError("El documento no puede estar cifrado.")
+                        if entry.file_size > MAX_CLINICAL_DOCUMENT_UNCOMPRESSED_BYTES:
+                            raise forms.ValidationError("El documento se descomprime a un tamano demasiado grande.")
+                        total_uncompressed += entry.file_size
+                        if total_uncompressed > MAX_CLINICAL_DOCUMENT_UNCOMPRESSED_BYTES:
+                            raise forms.ValidationError("El documento se descomprime a un tamano demasiado grande.")
+                    if (
+                        total_uncompressed > 0
+                        and total_uncompressed > max(uploaded.size, 1) * MAX_CLINICAL_DOCUMENT_COMPRESSION_RATIO
+                    ):
+                        raise forms.ValidationError("El documento tiene una compresion sospechosa.")
                     names = set(archive.namelist())
+                    if any(
+                        name.startswith("/")
+                        or ".." in Path(name.replace("\\", "/")).parts
+                        for name in names
+                    ):
+                        raise forms.ValidationError("El documento contiene rutas internas no validas.")
                     if extension == ".docx" and (
                         "[Content_Types].xml" not in names
                         or not any(name.startswith("word/") for name in names)

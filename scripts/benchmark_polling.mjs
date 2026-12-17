@@ -11,6 +11,7 @@ const controller = readFileSync("static/clinic-polling.js", "utf8");
 const routes = {
     review: {
         template: "doctor_review_detail",
+        afterFile: "static/clinic/js/doctor_review_detail-1.js",
         before: ["        function pollReviewQueue()", "        function syncDoctorResultState()"],
         after: ["        function resetReviewQueueDelay(", "        function syncDoctorResultState()"],
         context: '<div data-queue-endpoint="/state"></div><div data-review-queue-controls hidden>' +
@@ -32,11 +33,14 @@ const routes = {
         template: "dashboard",
         before: ["        function pollRows()", '        addEvent(document, "click", handleAttendanceClick', "        window.setInterval(pollRows, 15000);"],
         after: ["        function applyAgendaRows(", '        addEvent(document, "click", handleAttendanceClick', "        if (window.EspiroPolling) {"],
-        context: '<p data-agenda-idle-note hidden>Agenda en pausa.</p><script>var stateUrl = "/state";' +
+        afterFile: "static/clinic/js/dashboard-3.js",
+        afterStart: "        if (window.EspiroPolling) {",
+        context: '<script>var stateUrl = "/state";' +
             'function addEvent(el, event, cb) { el.addEventListener(event, cb); }' +
             'function sameAgendaIds() { return true; } function renderedAgendaIds() { return []; }' +
             'function payloadAgendaIds() { return []; } function setAgendaSyncNotice() {}' +
             'function findRowById() { return null; }' +
+            'function applyAgendaRows(data) { window.lastRow = data.rows[0].encounter_id; return true; }' +
             'function updateRow(row, data) { window.lastRow = data.encounter_id; }</script>',
     },
 };
@@ -44,21 +48,36 @@ const routes = {
 function adapter(screen, version) {
     const route = routes[screen];
     const path = "templates/clinic/" + route.template + ".html";
-    const source = version === "before"
-        ? execFileSync("git", ["show", baseline + ":" + path], { encoding: "utf8" })
-        : version === "middle"
-            ? execFileSync("git", ["show", "HEAD:" + path], { encoding: "utf8" })
-            : readFileSync(path, "utf8");
+    let source;
+    if (version === "before") {
+        source = execFileSync("git", ["show", baseline + ":" + path], { encoding: "utf8" });
+    } else if (version === "middle") {
+        source = execFileSync("git", ["show", "HEAD:" + path], { encoding: "utf8" });
+    } else if (version === "after" && route.afterFile) {
+        source = readFileSync(route.afterFile, "utf8");
+    } else {
+        source = readFileSync(path, "utf8");
+    }
     const sourceVersion = version === "before" ? "before" : "after";
-    const [start, end, setup] = route[sourceVersion];
-    const begin = source.indexOf(start);
-    const finish = source.indexOf(end, begin);
-    assert(begin >= 0 && finish > begin, "Missing polling adapter in " + path);
-    let code = source.slice(begin, finish);
-    if (setup) {
-        const offset = source.indexOf(setup, finish);
-        assert(offset >= 0, "Missing agenda polling registration");
-        code += source.slice(offset, source.indexOf("    })();", offset));
+    let begin;
+    let finish;
+    let code;
+    if (version === "after" && route.afterFile && route.afterStart) {
+        begin = source.indexOf(route.afterStart);
+        finish = source.lastIndexOf("    })();");
+        assert(begin >= 0 && finish > begin, "Missing polling registration in " + route.afterFile);
+        code = source.slice(begin, finish);
+    } else {
+        const [start, end, setup] = route[sourceVersion];
+        begin = source.indexOf(start);
+        finish = source.indexOf(end, begin);
+        assert(begin >= 0 && finish > begin, "Missing polling adapter in " + path);
+        code = source.slice(begin, finish);
+        if (setup) {
+            const offset = source.indexOf(setup, finish);
+            assert(offset >= 0, "Missing agenda polling registration");
+            code += source.slice(offset, source.indexOf("    })();", offset));
+        }
     }
     const pollingController = version === "before"
         ? ""
@@ -279,24 +298,27 @@ async function verifyVisibleIdle() {
     console.log("Visible idle OK: 5 min cutoff, no calls during 15 min simulated, trusted movement resumes.");
 }
 
-async function verifyAgendaIdle() {
-    const { page, name } = await open("agenda", "after", "agenda-idle", false, true);
+async function verifyAgendaLive() {
+    const { page, name } = await open("agenda", "after", "agenda-live", false, true);
     page.on("pageerror", error => console.error("Agenda synthetic page error:", error.message));
     await page.clock.runFor(3200);
-    for (let retry = 0; retry < 100 && !(await page.locator("[data-agenda-idle-note]").isVisible()); retry += 1) {
+    await waitForCount(name, 1);
+    // Stay visible without any user activity for ten minutes: agenda must keep syncing.
+    for (let step = 1; step <= 41; step += 1) {
         await page.clock.runFor(15000);
-        await sleep(20);
+        await sleep(80);
     }
-    assert(await page.locator("[data-agenda-idle-note]").isVisible(), "agenda pauses after five minutes");
-    const pausedCount = count(name);
-    assert(await page.locator("[data-agenda-idle-note]").isVisible());
-    await page.clock.runFor(900000);
-    assert.equal(count(name), pausedCount, "agenda remains idle for another fifteen minutes");
-    await page.mouse.move(40, 60);
+    const visibleCount = count(name);
+    assert(visibleCount >= 38, "agenda keeps polling every 15 s while visible and idle (got " + visibleCount + ")");
+    await page.evaluate(() => window.setPollerHidden(true));
+    await page.clock.runFor(5);
+    const hiddenCount = count(name);
+    await page.clock.runFor(600000);
+    assert.equal(count(name), hiddenCount, "agenda pauses while tab is hidden");
+    await page.evaluate(() => window.setPollerHidden(false));
     await page.clock.runFor(20);
-    await waitForCount(name, pausedCount + 1);
-    assert(!(await page.locator("[data-agenda-idle-note]").isVisible()));
-    console.log("Agenda idle OK: visible agenda pauses after five minutes and resumes with a single request on trusted movement.");
+    await waitForCount(name, hiddenCount + 1);
+    console.log("Agenda live OK: continuous 15 s polling while visible, pauses hidden, immediate refresh on return.");
 }
 
 async function verifyOfflineRecovery() {
@@ -361,7 +383,7 @@ try {
         await verifyStableQueue();
         await verifyContinuousModeStaysLive();
         await verifyVisibleIdle();
-        await verifyAgendaIdle();
+        await verifyAgendaLive();
         await verifyOfflineRecovery();
     }
 } finally {

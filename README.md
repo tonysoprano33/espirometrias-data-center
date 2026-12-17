@@ -1,77 +1,95 @@
 # Clinica Automatizador Espiro
 
-![Django](https://img.shields.io/badge/Django-6.0-092e20?style=for-the-badge&logo=django&logoColor=white)
-![Python](https://img.shields.io/badge/Python-3.12-3776ab?style=for-the-badge&logo=python&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Supabase-336791?style=for-the-badge&logo=postgresql&logoColor=white)
-![Vercel](https://img.shields.io/badge/Vercel-Deploy-000000?style=for-the-badge&logo=vercel&logoColor=white)
+Aplicacion clinica para agenda, pacientes, revision medica, informes y
+estadisticas de una clinica de neumonologia. El stack activo es **Django 6.0
+(patch 6.0.11) + Python 3.12** en `src/`; la app se despliega como funcion Python
+de Vercel (`api/index.py`) o como servicio web en Render.
 
-**Clinica Automatizador Espiro** es una plataforma integral diseñada para modernizar y automatizar el flujo de trabajo en clínicas de neumonología. Resuelve la transición de agendas en papel y procesos manuales hacia un ecosistema digital centralizado que automatiza la extracción de datos médicos y la generación de informes clínicos.
+## Funcionalidades principales
 
-## 🚀 Problemas que Resuelve
+- Agenda diaria con edicion inline, signos vitales, asistencia, control medico e
+  importacion DrApp (OCR/texto).
+- Fichas de pacientes con historial longitudinal, adjuntos e informes DOCX/PDF.
+- Revision medica con cola de pendientes, lectura automatica de PDF/fotos,
+  sugerencia de resultado y validacion final del medico.
+- Calendario, estadisticas y papelera clinica con retencion configurable.
+- Roles de puesto (`espirometrista`, `secretaria`, `medico`) y trazabilidad de
+  eventos por atencion.
 
-### 1. Centralización de la Información Clinica
-- Elimina la dispersión de datos entre papeles y archivos locales.
-- Base de datos unificada de pacientes con historial completo de estudios (Espirometrías, Ciclometrías, Caminatas de 6 minutos).
+## Arquitectura y decisiones vigentes
 
-### 2. Automatización de Ingreso de Datos (OCR)
-- Integra un motor de **OCR (RapidOCR)** que procesa automáticamente los PDFs generados por los equipos de estudio (ej. espirómetros).
-- Extrae valores biométricos y demográficos directamente del documento, minimizando errores de carga manual y acelerando el proceso de recepción.
+- **Frontend oficial:** plantillas Django + assets propios en `static/clinic/`.
+  `frontend-next/` esta **congelado** como maqueta historica y no se despliega
+  (ver `frontend-next/README.md` y `docs/AUDIT-2026-12-16.md`).
+- **Capa de vistas:** paquete `src/clinic/views/` dividido por dominio
+  (`agenda.py`, `review.py`, `patients.py`, `statistics.py`, `drapp.py`,
+  `encounters.py`, `common.py`), con reexportaciones en `__init__.py`.
+- **OCR/PDF fuera del request (opcional):** `CLINIC_ANALYSIS_MODE=sync` mantiene
+  la lectura inline; `CLINIC_ANALYSIS_MODE=queue` persiste un
+  `AttachmentAnalysisJob` y un worker procesa con
+  `python src/manage.py process_analysis_jobs --loop` (o `--limit 20` desde cron).
+  Los estados de UI incluyen `queued` y `processing`, con refresco automatico en
+  la ficha de revision.
+- **Vendors self-hosted:** pdf.js, Supabase JS y Tesseract.js/worker/core/tessdata
+  se sirven desde `static/vendor/`; no hay CDNs en tiempo de ejecucion.
+- **Seguridad:** CSP por nonce sin `unsafe-inline`, `Cache-Control: private,
+  no-store` en HTML/JSON autenticados, rate limiting de login, `SameSite=Lax`,
+  validacion de uploads (magic bytes, Pillow, ZIP bomb) y fail-fast de
+  base/storage en produccion.
+- **Dependencias:** `requirements.txt` fija versiones exactas; `requirements.lock`
+  incluye hashes para instalacion reproducible (`pip install --require-hashes -r
+  requirements.lock`). CI ejecuta `pip-audit` y la suite de tests.
+- **Papelera clinica:** por defecto `AUTO_PURGE_RECYCLE_BIN=False` y retencion de
+  30 dias (`RECYCLE_BIN_RETENTION_DAYS`). La purga manual/programada se ejecuta con
+  `python src/manage.py purge_recycle_bin --force`.
 
-### 3. Generación Inteligente de Informes
-- Automatiza la creación de informes médicos en formato `.docx` y `.pdf`.
-- Traduce clasificaciones médicas (Patrón Obstructivo, Restrictivo, Mixto) y grados de severidad en texto clínico redactado profesionalmente.
-- Maneja diferentes formatos: Informe Médico Completo, Informe para Mutual e Informes de Ciclometría.
+> **Contrasenas:** por pedido expreso del cliente no se modificaron. El codigo
+> compartido `ROLE_SESSION_PASSWORD=123` sigue activo y documentado como riesgo
+> pendiente de aprobacion en `docs/AUDIT-2026-12-16.md`.
 
-### 4. Flujo de Trabajo Colaborativo (Roles)
-- **Recepción/Secretaría**: Gestión de turnos (agenda diaria), carga de signos vitales (SO2, FC, TA) y subida de estudios.
-- **Médico**: Bandeja de revisión para validar estudios, clasificar resultados y autorizar informes.
-- **Administración**: Gestión de usuarios, catálogos de médicos derivantes y auditoría.
+## Configuracion y ejecucion local
 
-### 5. Trazabilidad y Auditoría
-- Registro detallado de eventos por cada atención: quién creó el turno, quién subió el archivo, cuándo lo validó el médico y cuándo se generó el informe.
+1. Crear entorno virtual e instalar dependencias:
 
-## 🛠️ Stack Tecnológico
+   ```powershell
+   python -m venv .venv
+   .\.venv\Scripts\Activate.ps1
+   pip install --require-hashes -r requirements.lock
+   ```
 
-- **Backend**: Python 3.12 + Django 6.0
-- **Base de Datos**: PostgreSQL (vía Supabase) con fallback a SQLite para desarrollo.
-- **Procesamiento de Documentos**:
-    - `python-docx`: Generación de informes Word.
-    - `pypdfium2`: Renderizado y manipulación de PDFs.
-    - `rapidocr_onnxruntime`: Motor de OCR para extracción de datos.
-- **Frontend**: Django Templates con integración de componentes modernos para visualización de PDFs.
-- **Despliegue**: Optimizado para Vercel.
+2. Copiar `.env.example` a `.env` y ajustar las variables necesarias. Para QA
+   local alcanza con `FORCE_LOCAL_QA=True` y un `APP_RUNTIME_DIR` temporal.
 
-## 📋 Características Técnicas Destacadas
+3. Migrar y ejecutar:
 
-- **Gestión de Signos Vitales**: Seguimiento pre y post prueba (Saturación O2, Frecuencia Cardíaca).
-- **Prueba de Caminata (6MWT)**: Registro de distancia, escala de Borg y síntomas.
-- **Previsualización de Documentos**: Generación automática de miniaturas de los estudios cargados para una revisión rápida.
-- **Arquitectura de Servicios**: Lógica de negocio desacoplada en `services.py` y procesamiento de archivos en `pdf_intake.py`.
+   ```powershell
+   python src/manage.py migrate
+   python src/manage.py runserver
+   ```
 
-## ⚙️ Configuración y Uso
+4. Tests:
 
-### Instalación
+   ```powershell
+   $env:FORCE_LOCAL_QA='True'
+   $env:APP_RUNTIME_DIR=(Join-Path $env:TEMP 'espiro_test_run')
+   python src/manage.py test clinic --verbosity 1
+   ```
 
-1. Clonar el repositorio.
-2. Crear y activar un entorno virtual: `python -m venv .venv`
-3. Instalar dependencias: `pip install -r requirements.txt`
-4. Configurar variables de entorno en `.env` (ver `.env.example`).
-
-### Ejecución Local
+### Modo cola para OCR/PDF
 
 ```powershell
-# Migraciones
-python src/manage.py migrate
-
-# Iniciar servidor
-python src/manage.py runserver
+$env:CLINIC_ANALYSIS_MODE='queue'
+python src/manage.py process_analysis_jobs --loop
 ```
 
-## 📈 Próximos Pasos
+Sin `--loop` procesa hasta `--limit` trabajos y muestra el estado de la cola;
+es adecuado para cron o tareas programadas. Los trabajos trabados se reencolan
+o vencen segun `CLINIC_ANALYSIS_STALE_MINUTES` (default 15).
 
-- Integración directa con el sistema de archivos de equipos médicos antiguos (Legacy Bridge).
-- Análisis estadístico avanzado de tendencias por paciente.
-- Firma digital de informes médicos.
+## Documentacion
 
----
-*Desarrollado para optimizar la atención médica y reducir la carga administrativa.*
+- `docs/AUDIT-2026-12-16.md`: auditoria integral, decisiones y verificacion.
+- `docs/ANALYSIS-WORKER.md`: guia operativa del worker OCR/PDF y purga cron.
+- `PLAN-APP-ESPIRO.md`: plan funcional original.
+- `MIGRATION_PLAN.md`: propuesta historica de migracion a Next.js (congelada).
+- `.env.example`: variables de entorno documentadas.

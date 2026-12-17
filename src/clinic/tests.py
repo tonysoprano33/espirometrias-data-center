@@ -5,6 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
+import zipfile
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
@@ -45,6 +46,7 @@ from .views import (
     infer_coverage_type,
     import_drapp_rows,
     get_patient_age_value,
+    purge_expired_recycle_bin,
     get_result_code_from_encounter,
     get_result_file_status,
     save_generated_report_artifacts,
@@ -56,6 +58,11 @@ from .roles import provision_role_session_accounts
 
 def grant_clinic_permissions(user, *codenames):
     user.user_permissions.add(*Permission.objects.filter(codename__in=codenames, content_type__app_label="clinic"))
+
+
+def static_asset_text(relative_path):
+    static_root = Path(__file__).resolve().parents[2] / "static"
+    return (static_root / relative_path).read_text(encoding="utf-8")
 
 
 def make_png_upload(name="capture.png"):
@@ -95,6 +102,80 @@ class ClinicalUploadValidationTests(SimpleTestCase):
             image_open.return_value.size = (50_000, 50_000)
             with self.assertRaisesMessage(ValidationError, "dimensiones demasiado grandes"):
                 validate_clinical_upload(uploaded)
+
+    def test_accepts_valid_docx_upload(self):
+        stream = BytesIO()
+        with zipfile.ZipFile(stream, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("[Content_Types].xml", "<Types />")
+            archive.writestr("word/document.xml", "<document />")
+        uploaded = SimpleUploadedFile(
+            "informe.docx",
+            stream.getvalue(),
+            content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        )
+
+        self.assertIs(validate_clinical_upload(uploaded, allow_documents=True), uploaded)
+
+    def test_rejects_docx_zip_bomb_by_uncompressed_size(self):
+        stream = BytesIO()
+        with zipfile.ZipFile(stream, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("[Content_Types].xml", "<Types />")
+            archive.writestr("word/document.xml", "A" * 4096)
+        uploaded = SimpleUploadedFile(
+            "bomba.docx",
+            stream.getvalue(),
+            content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        )
+
+        with patch("clinic.forms.MAX_CLINICAL_DOCUMENT_UNCOMPRESSED_BYTES", 1024):
+            with self.assertRaisesMessage(ValidationError, "descomprime a un tamano demasiado grande"):
+                validate_clinical_upload(uploaded, allow_documents=True)
+
+    def test_rejects_docx_with_suspicious_compression_ratio(self):
+        stream = BytesIO()
+        with zipfile.ZipFile(stream, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("[Content_Types].xml", "<Types />")
+            archive.writestr("word/document.xml", "A" * 50_000)
+        uploaded = SimpleUploadedFile(
+            "ratio.docx",
+            stream.getvalue(),
+            content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        )
+
+        with patch("clinic.forms.MAX_CLINICAL_DOCUMENT_COMPRESSION_RATIO", 2):
+            with self.assertRaisesMessage(ValidationError, "compresion sospechosa"):
+                validate_clinical_upload(uploaded, allow_documents=True)
+
+    def test_rejects_docx_with_too_many_entries(self):
+        stream = BytesIO()
+        with zipfile.ZipFile(stream, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("[Content_Types].xml", "<Types />")
+            archive.writestr("word/document.xml", "<document />")
+            archive.writestr("word/extra.xml", "<extra />")
+        uploaded = SimpleUploadedFile(
+            "muchos.docx",
+            stream.getvalue(),
+            content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        )
+
+        with patch("clinic.forms.MAX_CLINICAL_DOCUMENT_ENTRIES", 2):
+            with self.assertRaisesMessage(ValidationError, "demasiados archivos internos"):
+                validate_clinical_upload(uploaded, allow_documents=True)
+
+    def test_rejects_docx_with_path_traversal_entries(self):
+        stream = BytesIO()
+        with zipfile.ZipFile(stream, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("[Content_Types].xml", "<Types />")
+            archive.writestr("word/document.xml", "<document />")
+            archive.writestr("../evil.txt", "x")
+        uploaded = SimpleUploadedFile(
+            "rutas.docx",
+            stream.getvalue(),
+            content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        )
+
+        with self.assertRaisesMessage(ValidationError, "rutas internas no validas"):
+            validate_clinical_upload(uploaded, allow_documents=True)
 
 
 class AttachmentFilenameTests(SimpleTestCase):
@@ -452,9 +533,9 @@ class DrappImportViewTests(TestCase):
         ]
 
         with (
-            patch("clinic.views.extract_drapp_rows_from_text", return_value=[]),
-            patch("clinic.views.extract_drapp_rows_from_browser_ocr", return_value=[]),
-            patch("clinic.views.extract_drapp_rows_from_screenshot", return_value=screenshot_rows) as screenshot_mock,
+            patch("clinic.views.agenda.extract_drapp_rows_from_text", return_value=[]),
+            patch("clinic.views.agenda.extract_drapp_rows_from_browser_ocr", return_value=[]),
+            patch("clinic.views.agenda.extract_drapp_rows_from_screenshot", return_value=screenshot_rows) as screenshot_mock,
         ):
             response = self.client.post(
                 reverse("clinic:dashboard"),
@@ -497,7 +578,7 @@ class DrappImportViewTests(TestCase):
 
         with (
             patch(
-                "clinic.views.extract_drapp_rows_from_text",
+                "clinic.views.agenda.extract_drapp_rows_from_text",
                 return_value=[
                     {
                         "patient_name": "ESPIROMETRIA, DINOS CENTRO I RESPIRATORIO CL INTEGRAL I",
@@ -510,7 +591,7 @@ class DrappImportViewTests(TestCase):
                     }
                 ],
             ) as text_mock,
-            patch("clinic.views.extract_drapp_rows_from_browser_ocr", return_value=browser_rows),
+            patch("clinic.views.agenda.extract_drapp_rows_from_browser_ocr", return_value=browser_rows),
         ):
             response = self.client.post(
                 reverse("clinic:dashboard"),
@@ -541,7 +622,7 @@ class DrappImportViewTests(TestCase):
                 "agenda_date": date(2026, 6, 11),
             }
         ]
-        with patch("clinic.views.extract_drapp_rows_from_browser_ocr", return_value=browser_rows):
+        with patch("clinic.views.agenda.extract_drapp_rows_from_browser_ocr", return_value=browser_rows):
             preview_response = self.client.post(
                 reverse("clinic:dashboard"),
                 {"action": "import_drapp", "ocr_lines_json": '[{"text":"fila","y":1}]'},
@@ -585,7 +666,7 @@ class DrappImportViewTests(TestCase):
                 "agenda_date": None,
             }
         ]
-        with patch("clinic.views.extract_drapp_rows_from_browser_ocr", return_value=browser_rows):
+        with patch("clinic.views.agenda.extract_drapp_rows_from_browser_ocr", return_value=browser_rows):
             preview_response = self.client.post(
                 reverse("clinic:dashboard"),
                 {"action": "import_drapp", "ocr_lines_json": '[{"text":"fila","y":1}]'},
@@ -944,7 +1025,8 @@ class DashboardInlineUpdateTests(TestCase):
         self.assertNotIn('id="work-mode"', html)
         self.assertNotIn("clinica-espiro-work-mode", html)
         self.assertIn('data-work-mode-visible="secretaria espirometrista"', html)
-        self.assertIn('[data-work-mode-visible][hidden]', html)
+        self.assertIn("clinic/css/base.css", html)
+        self.assertIn('[data-work-mode-visible][hidden]', static_asset_text("clinic/css/base.css"))
         self.assertIn('id="site-topbar"', html)
 
     def test_dashboard_uses_safe_background_agenda_sync_without_scroll_reset(self):
@@ -955,9 +1037,11 @@ class DashboardInlineUpdateTests(TestCase):
         html = response.content.decode()
         self.assertIn('data-agenda-sync-notice', html)
         self.assertIn('/static/clinic-polling.js', html)
-        self.assertIn('interval: 15000', html)
-        self.assertIn('espiro-agenda-scroll-y', html)
-        self.assertIn('skipReorder: true, preserveViewport: true', html)
+        self.assertIn("clinic/js/dashboard-3.js", html)
+        dashboard_sync_js = static_asset_text("clinic/js/dashboard-3.js")
+        self.assertIn('interval: 15000', dashboard_sync_js)
+        self.assertIn('espiro-agenda-scroll-y', dashboard_sync_js)
+        self.assertIn('skipReorder: true, preserveViewport: true', dashboard_sync_js)
 
     def test_dashboard_renders_manual_save_buttons_for_vitals(self):
         with patch("clinic.views.timezone.localdate", return_value=date(2026, 6, 5)):
@@ -965,7 +1049,7 @@ class DashboardInlineUpdateTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
-        self.assertIn('name="action" value="save_vitals_group"', html)
+        self.assertIn('data-inline-action="save_vitals_group"', html)
         self.assertIn('data-vitals-batch="1" data-vitals-group="rest"', html)
         self.assertIn('data-vitals-batch="1" data-vitals-group="post"', html)
         self.assertIn('name="so2"', html)
@@ -1191,7 +1275,9 @@ class DashboardInlineUpdateTests(TestCase):
         self.assertIn('class="agenda-print-action" data-print-link', html)
         actions_html = html[html.index('class="agenda-print-action" data-print-link') :]
         self.assertIn('data-report-form', actions_html)
-        self.assertLess(html.index('function escapeHtml(value)'), html.index('function updateReportUI(row, payload)'))
+        self.assertIn("clinic/js/dashboard-1.js", html)
+        dashboard_js = static_asset_text("clinic/js/dashboard-1.js")
+        self.assertLess(dashboard_js.index('function escapeHtml(value)'), dashboard_js.index('function updateReportUI(row, payload)'))
 
     def test_secretary_mode_prioritizes_attendance_and_hides_clinical_controls(self):
         session = self.client.session
@@ -1205,18 +1291,20 @@ class DashboardInlineUpdateTests(TestCase):
         html = response.content.decode()
         self.assertIn("secretary-mode-table", html)
         self.assertIn("Asistencia", html)
-        self.assertIn("No llego", html)
+        self.assertIn("clinic/js/dashboard-1.js", html)
+        self.assertIn("clinic/js/dashboard-2.js", html)
+        self.assertIn("No llego", static_asset_text("clinic/js/dashboard-2.js"))
         self.assertIn('data-agenda-count="total"', html)
         self.assertIn('data-agenda-count="attended"', html)
         self.assertIn('data-agenda-count="no_show"', html)
         self.assertIn('data-agenda-count="waiting"', html)
         self.assertNotIn("Pegar Drapp", html)
-        self.assertNotIn('name="action" value="save_vitals_group"', html)
+        self.assertNotIn('data-inline-action="save_vitals_group"', html)
         self.assertNotIn("Resultado rapido:", html)
         self.assertNotIn('href="#agregar-paciente"', html)
         self.assertNotIn('<span class="waiting-elapsed"', html)
         self.assertIn('name="medical_control_today"', html)
-        self.assertIn('name="action" value="toggle_medical_control"', html)
+        self.assertIn('data-inline-action="toggle_medical_control"', html)
 
     def test_dashboard_ignores_missing_storage_files_in_latest_report(self):
         result = SpirometryResult.objects.create(
@@ -1671,14 +1759,16 @@ class DoctorReviewViewTests(TestCase):
         review_url = reverse("clinic:doctor_review_detail", args=[self.encounter.pk])
         preview_url = reverse("clinic:doctor_review_preview_api", args=[self.encounter.pk])
         with (
-            patch("clinic.views.build_result_preview_images", return_value=[]),
+            patch("clinic.views.review.build_result_preview_images", return_value=[]),
             patch("clinic.pdf_intake.extract_pdf_text_content", return_value=extracted_text) as extract,
         ):
             first_response = self.client.get(review_url)
             second_response = self.client.get(review_url)
             extract.assert_not_called()
+            first_html = first_response.content.decode("utf-8")
+            self.assertIn("clinic/css/doctor_review_detail.css", first_html)
             self.assertRegex(
-                first_response.content.decode("utf-8"),
+                static_asset_text("clinic/css/doctor_review_detail.css"),
                 r"\.pdf-preview-loading\[hidden\]\s*\{\s*display:\s*none;\s*\}",
             )
             for response in (first_response, second_response):
@@ -1825,7 +1915,7 @@ class DoctorReviewViewTests(TestCase):
             },
         }
 
-        with patch("clinic.views.build_analysis_for_uploaded_result", return_value=analysis):
+        with patch("clinic.views.common.build_analysis_for_uploaded_result", return_value=analysis):
             response = self.client.post(
                 reverse("clinic:doctor_review_detail", args=[self.encounter.pk]),
                 {
@@ -1861,7 +1951,7 @@ class DoctorReviewViewTests(TestCase):
         pdf_file = SimpleUploadedFile("resultado con ñ.pdf", b"%PDF-1.4 fake", content_type="application/pdf")
         analysis = {"source": "server-pdf-text", "code": "RL", "summary": "Sugerencia RL.", "values": {"fvc": {"best": 1.8}}}
 
-        with patch("clinic.views.build_analysis_for_uploaded_result", return_value=analysis):
+        with patch("clinic.views.common.build_analysis_for_uploaded_result", return_value=analysis):
             response = self.client.post(
                 reverse("clinic:doctor_review_upload_api", args=[self.encounter.pk]),
                 {"pdf_file": pdf_file},
@@ -1901,7 +1991,7 @@ class DoctorReviewViewTests(TestCase):
         self.client.force_login(self.user)
         pdf_file = SimpleUploadedFile("estudio.pdf", b"%PDF-1.4 fake", content_type="application/pdf")
 
-        with patch("clinic.views.build_analysis_for_uploaded_result", side_effect=RuntimeError("OCR unavailable")):
+        with patch("clinic.views.common.build_analysis_for_uploaded_result", side_effect=RuntimeError("OCR unavailable")):
             response = self.client.post(
                 reverse("clinic:doctor_review_detail", args=[self.encounter.pk]),
                 {"pdf_file": pdf_file, "respiratory_result": "", "analysis_payload_json": "{}"},
@@ -1960,7 +2050,7 @@ class DoctorReviewViewTests(TestCase):
             "values": {"fvc": {"best": 1.2}},
         }
 
-        with patch("clinic.views.build_analysis_for_uploaded_result", return_value=analysis):
+        with patch("clinic.views.common.build_analysis_for_uploaded_result", return_value=analysis):
             response = self.client.post(
                 reverse("clinic:doctor_review_detail", args=[self.encounter.pk]),
                 {"action": "retry_pdf_analysis"},
@@ -2030,7 +2120,7 @@ class DoctorReviewViewTests(TestCase):
             },
         }
 
-        with patch("clinic.views.build_analysis_for_uploaded_result", return_value=analysis):
+        with patch("clinic.views.common.build_analysis_for_uploaded_result", return_value=analysis):
             response = self.client.post(
                 reverse("clinic:doctor_review_detail", args=[self.encounter.pk]),
                 {
@@ -2092,7 +2182,7 @@ class DoctorReviewViewTests(TestCase):
         self.patient.full_name = "CASTRO ARGENTINA"
         self.patient.dni = "12231324"
         self.patient.save(update_fields=["full_name", "dni", "updated_at"])
-        with patch("clinic.views.build_analysis_for_uploaded_result", return_value=analysis):
+        with patch("clinic.views.common.build_analysis_for_uploaded_result", return_value=analysis):
             response = self.client.post(
                 reverse("clinic:doctor_review_detail", args=[self.encounter.pk]),
                 {
@@ -2306,7 +2396,7 @@ class DoctorReviewNavigationTests(TestCase):
         ).json()
         self.assertEqual(first_state["pending_total"], 2)
 
-        with patch("clinic.views.build_analysis_for_uploaded_result", return_value={}):
+        with patch("clinic.views.common.build_analysis_for_uploaded_result", return_value={}):
             response = self.client.post(
                 reverse("clinic:doctor_review_detail", args=[self.current_encounter.pk]),
                 {
@@ -2945,6 +3035,7 @@ class SpirometryPdfParsingTests(SimpleTestCase):
 class PrintReportViewTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(username="print-test", password="secret123")
+        grant_clinic_permissions(self.user, "manage_agenda")
         self.client.force_login(self.user)
         self.patient = Patient.objects.create(full_name="FONTANARI ALICIA NOEMI", dni="129")
         self.encounter = Encounter.objects.create(
@@ -3000,8 +3091,10 @@ class PrintReportViewTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
-        self.assertIn("@page { size: Letter; margin: 0; }", html)
-        self.assertIn("sheet-pdf", html)
+        self.assertIn("clinic/css/daily_print.css", html)
+        daily_print_css = static_asset_text("clinic/css/daily_print.css")
+        self.assertIn("@page { size: Letter; margin: 0; }", daily_print_css)
+        self.assertIn(".sheet-pdf", daily_print_css)
         self.assertIn("Capacidad Vital Lenta", html)
         self.assertIn("Moderadamente reducida", html)
         self.assertIn("PRUEBA NO NORMAL", html)
@@ -3798,6 +3891,24 @@ class PatientHistoryActionsTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertTrue(Patient.all_objects.filter(pk=self.patient.pk).exists())
 
+    def test_recycle_bin_retention_is_configurable_and_auto_purge_uses_it(self):
+        self.patient.soft_delete(deleted_by=self.user)
+        Patient.all_objects.filter(pk=self.patient.pk).update(
+            deleted_at=timezone.now() - timedelta(days=10)
+        )
+
+        with override_settings(RECYCLE_BIN_RETENTION_DAYS=30):
+            response = self.client.get(reverse("clinic:recycle_bin_api"))
+            self.assertEqual(response.json()["retention_days"], 30)
+            self.assertEqual(purge_expired_recycle_bin()["patients"], 0)
+            self.assertTrue(Patient.all_objects.filter(pk=self.patient.pk).exists())
+
+        with override_settings(AUTO_PURGE_RECYCLE_BIN=True, RECYCLE_BIN_RETENTION_DAYS=7):
+            response = self.client.get(reverse("clinic:recycle_bin_api"))
+            self.assertEqual(response.json()["retention_days"], 7)
+            self.assertFalse(Patient.all_objects.filter(pk=self.patient.pk).exists())
+            self.assertEqual(purge_expired_recycle_bin()["patients"], 0)
+
     def test_restoring_patient_does_not_restore_an_older_independent_deletion(self):
         older_encounter = Encounter.objects.create(
             patient=self.patient,
@@ -3890,7 +4001,7 @@ class PatientHistoryActionsTests(TestCase):
         self.encounter.save(update_fields=["no_show", "attended", "status", "updated_at"])
         SpirometryResult.objects.create(encounter=self.encounter, respiratory_pattern="Normal")
 
-        with patch("clinic.views.build_reports_for_encounter", side_effect=RuntimeError("fallo controlado")):
+        with patch("clinic.views.encounters.build_reports_for_encounter", side_effect=RuntimeError("fallo controlado")):
             response = self.client.post(
                 reverse("clinic:encounter_generate_report", args=[self.encounter.pk]),
                 HTTP_X_REQUESTED_WITH="XMLHttpRequest",
@@ -4071,6 +4182,7 @@ class StatisticsMonthNavigationTests(TestCase):
 class ClinicalPatientSearchTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(username="clinical-search", password="secret123")
+        grant_clinic_permissions(self.user, "manage_agenda")
         self.client.force_login(self.user)
         self.matched_patient = Patient.objects.create(full_name="BUSQUEDA, CLINICA", dni="32455323")
         self.other_patient = Patient.objects.create(full_name="OTRO, PACIENTE", dni="11222333")
@@ -4157,6 +4269,86 @@ class ClinicalAccessControlTests(TestCase):
         self.assertEqual(self.client.get(reverse("clinic:doctor_review_list")).status_code, 403)
         self.assertEqual(self.client.get(reverse("clinic:statistics")).status_code, 403)
         self.assertEqual(self.client.get(reverse("clinic:recycle_bin")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("clinic:calendar")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("clinic:calendar_month_api")).status_code, 403)
+
+    def test_medical_role_is_denied_calendar_view_and_month_api_consistently(self):
+        medical_user = get_user_model().objects.create_user(username="calendar-medic", password="secret123")
+        grant_clinic_permissions(medical_user, "review_medically")
+        self.client.force_login(medical_user)
+
+        view_response = self.client.get(reverse("clinic:calendar"))
+        api_response = self.client.get(reverse("clinic:calendar_month_api"))
+
+        self.assertEqual(view_response.status_code, 403)
+        self.assertEqual(api_response.status_code, 403)
+        mutation = self.client.post(
+            reverse("clinic:calendar"),
+            {"action": "update_encounter_field", "encounter_id": self.encounter.pk, "field_name": "coverage_type", "value": "Mutual"},
+        )
+        self.assertEqual(mutation.status_code, 403)
+        self.encounter.refresh_from_db()
+        self.assertEqual(self.encounter.coverage_type, CoverageType.PARTICULAR)
+
+    def test_agenda_role_can_read_calendar_view_and_month_api(self):
+        agenda_user = get_user_model().objects.create_user(username="calendar-agenda", password="secret123")
+        grant_clinic_permissions(agenda_user, "manage_agenda")
+        self.client.force_login(agenda_user)
+
+        self.assertEqual(self.client.get(reverse("clinic:calendar")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("clinic:calendar_month_api")).status_code, 200)
+
+
+class SecurityHeadersTests(TestCase):
+    def test_csp_uses_nonce_without_unsafe_inline(self):
+        response = self.client.get(reverse("login"))
+
+        csp = response["Content-Security-Policy"]
+        self.assertIn("default-src 'self'", csp)
+        self.assertIn("style-src 'self'", csp)
+        self.assertIn("script-src 'self' 'nonce-", csp)
+        self.assertNotIn("'unsafe-inline'", csp)
+        self.assertEqual(response["Cross-Origin-Opener-Policy"], "same-origin")
+        self.assertIn("camera=()", response["Permissions-Policy"])
+
+    @override_settings(CLINIC_SPECULATION_RULES=True)
+    def test_speculation_rules_script_matches_response_nonce(self):
+        user = get_user_model().objects.create_user(username="nonce-user", password="secret123")
+        grant_clinic_permissions(
+            user,
+            "manage_agenda",
+            "review_medically",
+            "view_statistics",
+            "manage_clinic_recycle_bin",
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse("clinic:dashboard"))
+        csp = response["Content-Security-Policy"]
+        content = response.content.decode("utf-8")
+        nonce = csp.split("'nonce-", 1)[1].split("'", 1)[0]
+
+        self.assertIn(f'<script type="speculationrules" nonce="{nonce}">', content)
+        self.assertIn('name="csrf-token"', content)
+        self.assertIn("no-store", response["Cache-Control"])
+        self.assertIn("private", response["Cache-Control"])
+
+    def test_speculation_rules_are_disabled_by_default(self):
+        user = get_user_model().objects.create_user(username="default-speculation-user", password="secret123")
+        grant_clinic_permissions(user, "manage_agenda")
+        self.client.force_login(user)
+
+        response = self.client.get(reverse("clinic:dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        content = response.content.decode("utf-8")
+        self.assertIn('data-speculation-rules="off"', content)
+        self.assertNotIn('type="speculationrules"', content)
+
+    def test_unauthenticated_html_is_not_marked_private(self):
+        response = self.client.get(reverse("login"))
+
+        self.assertNotIn("private, no-store", response.get("Cache-Control", ""))
 
 
 class ClinicRealtimeTests(TestCase):
