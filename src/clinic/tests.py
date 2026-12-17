@@ -442,6 +442,175 @@ class DrappImportParsingTests(SimpleTestCase):
         self.assertEqual(rows[1]["dni"], "37797996")
         self.assertEqual(rows[2]["dni"], "13435809")
 
+    def test_browser_ocr_keeps_all_rows_when_patient_times_lose_the_colon(self):
+        payload = [
+            {
+                "text": "O 16:35 ZARANDON, JESUS VALERIA pose Cicloespirometria Espirometria",
+                "y": 103,
+                "items": [
+                    {"text": "O", "x": 48, "y": 99},
+                    {"text": "16:35", "x": 74, "y": 101},
+                    {"text": "ZARANDON,", "x": 193, "y": 96},
+                    {"text": "JESUS", "x": 311, "y": 109},
+                    {"text": "VALERIA", "x": 368, "y": 109},
+                    {"text": "pose", "x": 624, "y": 99},
+                    {"text": "Cicloespirometria", "x": 866, "y": 106},
+                ],
+            },
+            {
+                "text": "Pace mes O) +54 266 4857351 31.717.054 Sin valor de consulta Espirometria",
+                "y": 136,
+                "items": [
+                    {"text": "Pace", "x": 41, "y": 127},
+                    {"text": "mes", "x": 92, "y": 127},
+                    {"text": "+54", "x": 224, "y": 137},
+                    {"text": "266", "x": 259, "y": 137},
+                    {"text": "4857351", "x": 291, "y": 137},
+                    {"text": "31.717.054", "x": 383, "y": 137},
+                    {"text": "Sin", "x": 623, "y": 145},
+                    {"text": "valor", "x": 651, "y": 144},
+                    {"text": "de", "x": 694, "y": 144},
+                    {"text": "consulta", "x": 718, "y": 144},
+                    {"text": "Espirometria", "x": 866, "y": 138},
+                ],
+            },
+            {
+                "text": "O 1730 BECERRA, MARIO ANDRES Particular Consulta Neumonologia",
+                "y": 228,
+                "items": [
+                    {"text": "O", "x": 48, "y": 224},
+                    {"text": "1730", "x": 74, "y": 226},
+                    {"text": "BECERRA,", "x": 194, "y": 234},
+                    {"text": "MARIO", "x": 285, "y": 234},
+                    {"text": "ANDRES", "x": 352, "y": 234},
+                    {"text": "Particular", "x": 624, "y": 219},
+                    {"text": "Consulta", "x": 866, "y": 231},
+                    {"text": "Neumonologia", "x": 954, "y": 229},
+                ],
+            },
+            {
+                "text": "hace 21 dias +5411 3087 7856 25.870.084 Estado de pago spirometria",
+                "y": 257,
+                "items": [
+                    {"text": "hace", "x": 41, "y": 256},
+                    {"text": "21", "x": 79, "y": 257},
+                    {"text": "+5411", "x": 224, "y": 262},
+                    {"text": "3087", "x": 284, "y": 262},
+                    {"text": "7856", "x": 325, "y": 262},
+                    {"text": "25.870.084", "x": 383, "y": 262},
+                    {"text": "Estado", "x": 624, "y": 246},
+                    {"text": "de", "x": 680, "y": 246},
+                    {"text": "pago", "x": 705, "y": 251},
+                    {"text": "spirometria", "x": 866, "y": 263},
+                ],
+            },
+        ]
+
+        rows = extract_drapp_rows_from_browser_ocr(__import__("json").dumps(payload))
+
+        self.assertEqual(
+            [(row["datetime_raw"], row["patient_name"], row["dni"], row["coverage_raw"]) for row in rows],
+            [
+                ("16:35", "ZARANDON, JESUS VALERIA", "31717054", ""),
+                ("17:30", "BECERRA, MARIO ANDRES", "25870084", "Particular"),
+            ],
+        )
+        self.assertEqual(rows[0]["practice_raw"], "Cicloespirometria")
+        self.assertEqual(rows[1]["practice_raw"], "Espirometria")
+
+    def test_browser_ocr_accepts_merged_time_prefix_and_long_patient_names(self):
+        payload = [
+            {
+                "text": "016:35 ESPINOSA, CARLA PAMI Espirometria",
+                "y": 88,
+                "items": [
+                    {"text": "016:35", "x": 41, "y": 88},
+                    {"text": "ESPINOSA,", "x": 194, "y": 87},
+                    {"text": "CARLA", "x": 304, "y": 87},
+                    {"text": "PAMI", "x": 625, "y": 87},
+                    {"text": "Espirometria", "x": 868, "y": 87},
+                ],
+            },
+            {
+                "text": "hace 3 dias +54 266 405 5005 36.500.505 Estado de pago Espirometria, Piguillem Gustavo Centro Respiratorio Integral",
+                "y": 113,
+                "items": [
+                    {"text": "hace", "x": 42, "y": 117},
+                    {"text": "+54", "x": 211, "y": 114},
+                    {"text": "266", "x": 238, "y": 114},
+                    {"text": "405", "x": 265, "y": 114},
+                    {"text": "5005", "x": 293, "y": 114},
+                    {"text": "36.500.505", "x": 331, "y": 114},
+                    {"text": "Estado", "x": 626, "y": 109},
+                    {"text": "Espirometria,", "x": 867, "y": 111},
+                    {"text": "Piguillem", "x": 955, "y": 112},
+                    {"text": "Gustavo", "x": 1015, "y": 112},
+                    {"text": "Centro", "x": 1071, "y": 112},
+                    {"text": "Respiratorio", "x": 1117, "y": 112},
+                    {"text": "Integral", "x": 1197, "y": 112},
+                ],
+            },
+            {
+                "text": "©10:15 MARTINEZ DE LA TORRE, MARIA CRISTINA SWISS MEDICAL Espirometria",
+                "y": 200,
+                "items": [
+                    {"text": "©10:15", "x": 41, "y": 200},
+                    {"text": "MARTINEZ", "x": 194, "y": 200},
+                    {"text": "DE", "x": 299, "y": 200},
+                    {"text": "LA", "x": 331, "y": 200},
+                    {"text": "TORRE,", "x": 361, "y": 200},
+                    {"text": "MARIA", "x": 438, "y": 200},
+                    {"text": "CRISTINA", "x": 505, "y": 200},
+                    {"text": "SWISS", "x": 625, "y": 200},
+                    {"text": "MEDICAL", "x": 688, "y": 200},
+                    {"text": "Espirometria", "x": 868, "y": 200},
+                ],
+            },
+            {
+                "text": "hace 4 dias +54 266 411 5566 33.222.111 Estado de pago",
+                "y": 226,
+                "items": [
+                    {"text": "hace", "x": 42, "y": 230},
+                    {"text": "+54", "x": 211, "y": 227},
+                    {"text": "266", "x": 238, "y": 227},
+                    {"text": "411", "x": 265, "y": 227},
+                    {"text": "5566", "x": 292, "y": 227},
+                    {"text": "33.222.111", "x": 331, "y": 227},
+                    {"text": "Estado", "x": 626, "y": 222},
+                ],
+            },
+        ]
+
+        rows = extract_drapp_rows_from_browser_ocr(__import__("json").dumps(payload))
+
+        self.assertEqual(
+            [(row["datetime_raw"], row["patient_name"], row["dni"], row["coverage_raw"]) for row in rows],
+            [
+                ("16:35", "ESPINOSA, CARLA", "36500505", "PAMI"),
+                ("10:15", "MARTINEZ DE LA TORRE, MARIA CRISTINA", "33222111", "SWISS MEDICAL"),
+            ],
+        )
+        self.assertEqual([row["practice_raw"] for row in rows], ["Espirometria", "Espirometria"])
+
+    def test_raw_text_accepts_compact_ocr_time_at_line_start(self):
+        rows = extract_drapp_rows_from_text(
+            "\n".join(
+                [
+                    "Jueves 17 - diciembre 2026",
+                    "16:35 ZARANDON, JESUS VALERIA +54 266 485 7351 31.717.054",
+                    "1730 BECERRA, MARIO ANDRES +54 11 3087 7856 25.870.084 Particular Espirometria",
+                ]
+            )
+        )
+
+        self.assertEqual(
+            [(row["datetime_raw"], row["patient_name"]) for row in rows],
+            [
+                ("16:35", "ZARANDON, JESUS VALERIA"),
+                ("17:30", "BECERRA, MARIO ANDRES"),
+            ],
+        )
+
     def test_browser_ocr_structured_columns_keep_name_dni_and_coverage_clean(self):
         payload = [
             {

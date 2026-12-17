@@ -83,15 +83,16 @@ DRAPP_NAME_NOISE_PATTERNS = [
 
 
 DRAPP_NAME_CUTOFF_TOKENS = (
-    "ESPI",
+    "ESPIRO",
+    "SPIROM",
     "CICLO",
-    "PIG",
+    "PIGUILLEM",
     "CENTRO",
-    "RESP",
-    "INTEG",
+    "RESPIRATORI",
+    "INTEGRAL",
     "LINK",
     "PAGO",
-    "PARTIC",
+    "PARTICULAR",
     "PAMI",
     "DOSEP",
     "OSDE",
@@ -376,7 +377,7 @@ def clean_drapp_name_candidate(raw_value: str, coverage_raw: str = "", practice_
         text = pattern.sub(" ", text)
 
     cutoff_match = re.search(
-        r"\b(?:ESPI\w*|CICLO\w*|PIG\w*|CENTRO|RESP\w*|INTEG\w*|LINK|PAGO|PARTIC\w*|PAMI|DOSEP|OSDE|SWISS|MEDIFE|OSECAC|IOSFA)\b",
+        r"\b(?:ESPIROM\w*|SPIROM\w*|ESPI\b|CICLO\w*|PIGUILLEM\w*|CENTRO|RESPIRATORI\w*|INTEGRAL|LINK|PAGO|PARTICULAR|PAMI|DOSEP|OSDE|SWISS|MEDIFE|OSECAC|IOSFA)\b",
         text,
         flags=re.IGNORECASE,
     )
@@ -571,6 +572,23 @@ def _structured_zone_text(line, min_ratio, max_ratio=None, canvas_width=None):
     return _join_structured_items(zone_items)
 
 
+def _infer_patient_zone_max_x(row, canvas_width):
+    coverage_markers = set(DRAPP_COVERAGE_CANDIDATES) | {"SWISS", "MEDICAL", "ESTADO", "SIN", "VALOR", "PAGO"}
+    marker_xs = []
+    for line in row.get("structured_lines") or []:
+        for item in line.get("items") or []:
+            try:
+                item_x = float(item.get("x", 0) or 0)
+            except (TypeError, ValueError):
+                continue
+            text_tokens = set(normalize_for_match(item.get("text", "")).split())
+            if item_x >= 0.30 * canvas_width and text_tokens & coverage_markers:
+                marker_xs.append(item_x)
+    if marker_xs:
+        return max(1.0, min(marker_xs) - 1.0)
+    return canvas_width * 0.42
+
+
 def _extract_structured_drapp_row_fields(row, canvas_width):
     structured_lines = row.get("structured_lines") or []
     if not structured_lines or not canvas_width:
@@ -580,9 +598,18 @@ def _extract_structured_drapp_row_fields(row, canvas_width):
     coverage_chunks = []
     practice_chunks = []
     patient_zone_texts = []
+    patient_max_x = _infer_patient_zone_max_x(row, canvas_width)
 
     for line in structured_lines:
-        patient_zone = _structured_zone_text(line, 0.11, 0.42, canvas_width)
+        patient_zone_items = []
+        for item in line.get("items") or []:
+            try:
+                item_x = float(item.get("x", 0) or 0)
+            except (TypeError, ValueError):
+                continue
+            if 0.11 * canvas_width <= item_x < patient_max_x:
+                patient_zone_items.append(item)
+        patient_zone = _join_structured_items(patient_zone_items)
         coverage_zone = _structured_zone_text(line, 0.42, 0.60, canvas_width)
         practice_zone = _structured_zone_text(line, 0.60, None, canvas_width)
         if patient_zone:
@@ -609,7 +636,7 @@ def _extract_structured_drapp_row_fields(row, canvas_width):
     normalized_practice = normalize_for_match(upper_practice)
     if "CICLOESPIROMETRIA" in normalized_practice or ("CICLO" in upper_practice and "ESPIRO" in upper_practice):
         practice_raw = "Cicloespirometria"
-    elif "ESPIRO" in upper_practice:
+    elif "ESPIRO" in upper_practice or "SPIROM" in normalized_practice:
         practice_raw = "Espirometria"
 
     patient_name = extract_patient_name_from_drapp_row(
@@ -628,34 +655,78 @@ def _extract_structured_drapp_row_fields(row, canvas_width):
     }
 
 
-def extract_drapp_rows_from_ocr_lines(lines):
-    rows = []
-    agenda_date = parse_drapp_agenda_date(" ".join(line.get("text", "") for line in lines[:8]))
-    canvas_width = _estimate_ocr_canvas_width(lines)
-    current = None
-    time_pattern = re.compile(r"(?<!\d)(\d{1,2}:\d{2})(?!\d)")
+def _parse_drapp_time_candidate(candidate):
+    match = re.match(r"^([01]?\d|2[0-3])\s*[:.]\s*([0-5]\d)$", candidate)
+    if not match:
+        match = re.match(r"^([01]\d|2[0-3])([0-5]\d)$", candidate)
+    if not match:
+        return ""
+    return f"{int(match.group(1)):02d}:{match.group(2)}"
 
-    for line in lines:
-        match = time_pattern.search(line["text"])
-        if match:
-            if current:
-                rows.append(current)
-            if line.get("items"):
-                filtered_items = [
-                    item for item in (line.get("items") or [])
-                    if not time_pattern.search(str(item.get("text", "") or ""))
-                ]
+
+def parse_drapp_ocr_time_token(raw_value):
+    token = collapse_spaces(raw_value or "")
+    token = re.sub(r"^[^0-9A-Za-z]+", "", token).rstrip(",;")
+    if not token:
+        return ""
+    candidates = [token]
+    if re.match(r"^[A-Za-z]{1,2}\d", token):
+        candidates.append(re.sub(r"^[A-Za-z]{1,2}", "", token))
+    if token.startswith("0") and len(token) > 1:
+        without_icon = token[1:]
+        if re.match(r"^\d{1,2}[:.]\d{2}$", without_icon) or re.match(r"^(?:[01]\d|2[0-3])[0-5]\d$", without_icon):
+            candidates.append(without_icon)
+    for candidate in candidates:
+        parsed = _parse_drapp_time_candidate(candidate)
+        if parsed:
+            return parsed
+    return ""
+
+
+def split_drapp_ocr_line_time(line):
+    """Detect the left-column appointment time even when OCR drops the colon."""
+    text = collapse_spaces(line.get("text", ""))
+    items = list(line.get("items") or [])
+    if items:
+        ordered_items = sorted(
+            enumerate(items),
+            key=lambda pair: float(pair[1].get("x", 0) or 0),
+        )
+        for item_index, item in ordered_items[:2]:
+            parsed_time = parse_drapp_ocr_time_token(item.get("text"))
+            if parsed_time:
+                filtered_items = [candidate for index, candidate in enumerate(items) if index != item_index]
                 line_without_time = _join_structured_items(filtered_items).strip(" -|")
                 structured_line = {
                     "text": line_without_time,
                     "y": line.get("y", 0),
                     "items": filtered_items,
                 }
-            else:
-                line_without_time = time_pattern.sub("", line["text"]).strip(" -|")
-                structured_line = None
+                return parsed_time, line_without_time, structured_line
+
+    tokens = text.split()
+    for token_index in range(min(2, len(tokens))):
+        parsed_time = parse_drapp_ocr_time_token(tokens[token_index])
+        if parsed_time:
+            remaining_tokens = tokens[:token_index] + tokens[token_index + 1:]
+            line_without_time = collapse_spaces(" ".join(remaining_tokens)).strip(" -|")
+            return parsed_time, line_without_time, None
+    return "", "", None
+
+
+def extract_drapp_rows_from_ocr_lines(lines):
+    rows = []
+    agenda_date = parse_drapp_agenda_date(" ".join(line.get("text", "") for line in lines[:8]))
+    canvas_width = _estimate_ocr_canvas_width(lines)
+    current = None
+
+    for line in lines:
+        line_time, line_without_time, structured_line = split_drapp_ocr_line_time(line)
+        if line_time:
+            if current:
+                rows.append(current)
             current = {
-                "datetime_raw": match.group(1),
+                "datetime_raw": line_time,
                 "patient_name": "",
                 "coverage_raw": "",
                 "practice_raw": "",
@@ -700,11 +771,12 @@ def extract_drapp_rows_from_ocr_lines(lines):
 
         practice_raw = structured_fields.get("practice_raw", "") if structured_fields else ""
         if not practice_raw:
-            if "CICLOESPIROMETRIA" in normalize_for_match(upper_text):
+            normalized_upper_text = normalize_for_match(upper_text)
+            if "CICLOESPIROMETRIA" in normalized_upper_text:
                 practice_raw = "Cicloespirometria"
             elif "CICLO" in upper_text and "ESPIRO" in upper_text:
                 practice_raw = "Cicloespirometria"
-            elif "ESPIRO" in upper_text:
+            elif "ESPIRO" in upper_text or "SPIROM" in normalized_upper_text:
                 practice_raw = "Espirometria"
 
         patient_name = structured_fields.get("patient_name", "") if structured_fields else ""
