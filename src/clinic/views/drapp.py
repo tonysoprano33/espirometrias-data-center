@@ -27,6 +27,59 @@ from .common import (
 )
 
 
+DRAPP_OCR_LETTER_TRANSLATION = str.maketrans(
+    {
+        "0": "O",
+        "1": "I",
+        "2": "Z",
+        "5": "S",
+        "6": "G",
+        "8": "B",
+    }
+)
+
+DRAPP_OCR_DIGIT_TRANSLATION = str.maketrans(
+    {
+        "O": "0",
+        "o": "0",
+        "Q": "0",
+        "I": "1",
+        "i": "1",
+        "L": "1",
+        "l": "1",
+        "|": "1",
+        "S": "5",
+        "s": "5",
+        "B": "8",
+        "b": "8",
+        "Z": "2",
+        "z": "2",
+        "G": "6",
+        "g": "6",
+    }
+)
+
+
+def detect_drapp_practice_raw(raw_value: str) -> str:
+    normalized = normalize_for_match(raw_value or "")
+    if not normalized:
+        return ""
+    letters = normalized.translate(DRAPP_OCR_LETTER_TRANSLATION)
+    ciclo_like = (
+        "CICLOESPIROMETR" in letters
+        or "CICLOMETR" in letters
+        or ("CICLO" in letters and "ESPIRO" in letters)
+        or re.search(r"[CG]IC[IL]O", letters)
+    )
+    if ciclo_like:
+        return "Cicloespirometria"
+    if "ESPIROM" in letters or "SPIROM" in letters:
+        return "Espirometria"
+    if re.search(r"(?<!R)ESPIR", letters):
+        return "Espirometria"
+    return ""
+
+
 def infer_coverage_type(raw_coverage: str) -> str:
     text = (raw_coverage or "").strip().lower()
     if text == "particular":
@@ -35,6 +88,11 @@ def infer_coverage_type(raw_coverage: str) -> str:
 
 
 def infer_study_type(raw_practice: str) -> str:
+    detected_practice = detect_drapp_practice_raw(raw_practice)
+    if detected_practice == "Cicloespirometria":
+        return "Ciclometria"
+    if detected_practice == "Espirometria":
+        return "Espirometria"
     text = (raw_practice or "").strip().lower()
     if "ciclo" in text:
         return "Ciclometria"
@@ -312,45 +370,87 @@ def normalize_phone_number(raw_value: str) -> str:
     return f"+{digits}" if has_plus else digits
 
 
+DRAPP_OCR_DOCUMENT_PATTERN = re.compile(
+    r"(?<![A-Za-z0-9])"
+    r"([0-9OoIlSsBbZzG]{1,3}(?:[.\s][0-9OoIlSsBbZzG]{3}){1,2}"
+    r"|[0-9OoIlSsBbZzG]{1,3}\.[0-9OoIlSsBbZzG]{5,6}"
+    r"|[0-9OoIlSsBbZzG]{7,8})"
+    r"(?![A-Za-z0-9])"
+)
+
+DRAPP_PHONE_CANDIDATE_PATTERN = re.compile(r"\+?\d+(?:[ \t]\d+)*")
+
+
+def normalize_ocr_document_number(raw_value: str) -> str:
+    text = collapse_spaces(raw_value or "")
+    if len(re.findall(r"\d", text)) < 5:
+        return ""
+    mapped = text.translate(DRAPP_OCR_DIGIT_TRANSLATION)
+    digits = re.sub(r"\D+", "", mapped)
+    if 7 <= len(digits) <= 8:
+        return digits
+    return ""
+
+
+def _extract_phone_candidate_span(raw_candidate: str):
+    """Split a phone-like OCR run so an adjoining DNI is never swallowed."""
+    tokens = list(re.finditer(r"\d+", raw_candidate or ""))
+    if not tokens:
+        return "", 0
+    max_digits = 12
+    selected_end = 0
+    selected_digits = 0
+    for token in tokens:
+        token_digits = token.group(0)
+        if selected_digits == 0 and len(token_digits) > max_digits:
+            selected_end = token.start() + max_digits
+            selected_digits = max_digits
+            break
+        if selected_digits + len(token_digits) > max_digits:
+            break
+        selected_digits += len(token_digits)
+        selected_end = token.end()
+        if selected_digits == max_digits:
+            break
+    if selected_digits < 10:
+        return "", 0
+    return raw_candidate[:selected_end], selected_end
+
+
 def extract_phone_and_dni_from_drapp_text(raw_text: str):
     combined_text = str(raw_text or "")
     normalized_phone = ""
-    phone_match_text = ""
-    attached_dni_candidates = []
-    attached_dni_prefix = ""
+    phone_start = -1
+    phone_end = -1
 
-    for raw_phone in re.findall(r"\+?\d[\d ]{7,16}", combined_text):
+    for phone_match in DRAPP_PHONE_CANDIDATE_PATTERN.finditer(combined_text):
+        raw_phone, selected_end = _extract_phone_candidate_span(phone_match.group(0))
+        if not raw_phone:
+            continue
         candidate_phone = normalize_phone_number(raw_phone)
         digits_only = candidate_phone.replace("+", "")
-        if candidate_phone.startswith("+54") and len(digits_only) > 12:
-            attached_dni_prefix = digits_only[12:]
-            if attached_dni_prefix:
-                attached_dni_candidates.append(attached_dni_prefix)
-            candidate_phone = f"+{digits_only[:12]}"
-            digits_only = candidate_phone.replace("+", "")
         if 10 <= len(digits_only) <= 12:
             normalized_phone = candidate_phone
-            phone_match_text = raw_phone
+            phone_start = phone_match.start()
+            phone_end = phone_start + selected_end
             break
 
-    text_without_phone = combined_text.replace(phone_match_text, " ", 1) if phone_match_text else combined_text
+    if phone_start >= 0:
+        text_without_phone = (
+            combined_text[:phone_start]
+            + " "
+            + combined_text[phone_end:]
+        )
+    else:
+        text_without_phone = combined_text
 
     dni = ""
-    dni_pattern = re.compile(r"\b\d{1,3}(?:[.\s]\d{3}){1,3}\b|\b\d{7,8}\b")
-    extra_suffix = ""
-    if phone_match_text:
-        suffix_index = combined_text.find(phone_match_text)
-        if suffix_index >= 0:
-            extra_suffix = combined_text[suffix_index + len(phone_match_text): suffix_index + len(phone_match_text) + 24]
-    dotted_suffix_match = re.match(r"\s*[.\s]*(\d{1,3}(?:[.\s]\d{3}){1,2})", extra_suffix)
-    if dotted_suffix_match:
-        dotted_candidate = dotted_suffix_match.group(1)
-        if attached_dni_prefix:
-            attached_dni_candidates.insert(0, f"{attached_dni_prefix}{dotted_candidate}")
-        attached_dni_candidates.append(dotted_candidate)
-
-    for candidate in attached_dni_candidates + dni_pattern.findall(text_without_phone):
+    dni_pattern = re.compile(r"\b\d{1,3}(?:[.\s]\d{3}){1,3}\b|\b\d{1,3}\.\d{5,6}\b|\b\d{7,8}\b")
+    ocr_candidates = [match.group(1) for match in DRAPP_OCR_DOCUMENT_PATTERN.finditer(text_without_phone)]
+    for candidate in dni_pattern.findall(text_without_phone) + ocr_candidates:
         normalized_dni = normalize_document_number(candidate)
+        if not 7 <= len(normalized_dni) <= 8:
+            normalized_dni = normalize_ocr_document_number(candidate)
         if 7 <= len(normalized_dni) <= 8:
             dni = normalized_dni
             break
@@ -364,7 +464,7 @@ def clean_drapp_name_candidate(raw_value: str, coverage_raw: str = "", practice_
         return ""
 
     text = re.sub(r"\+?\d[\d ]{7,16}", " ", text)
-    text = re.sub(r"\b\d{1,3}(?:[.\s]\d{3}){1,3}\b|\b\d{7,8}\b", " ", text)
+    text = re.sub(r"\b\d{1,3}(?:[.\s]\d{3}){1,3}\b|\b\d{1,3}\.\d{5,6}\b|\b\d{7,8}\b", " ", text)
 
     removable_chunks = [coverage_raw, practice_raw, "Link de Pago", "Centro Respiratorio Integral", "Piguillem Gustavo"]
     removable_chunks.extend(DRAPP_COVERAGE_CANDIDATES)
@@ -384,6 +484,7 @@ def clean_drapp_name_candidate(raw_value: str, coverage_raw: str = "", practice_
     if cutoff_match and cutoff_match.start() > 0:
         text = text[:cutoff_match.start()]
 
+    text = re.sub(r"\s+DOS(?:\s+Y)?\s*$", " ", text, flags=re.IGNORECASE)
     text = text.replace("|", " ")
     cleaned = collapse_spaces(text)
     cleaned_upper = normalize_for_match(cleaned)
@@ -632,12 +733,7 @@ def _extract_structured_drapp_row_fields(row, canvas_width):
             coverage_raw = candidate.title() if candidate == "PARTICULAR" else candidate
             break
 
-    practice_raw = ""
-    normalized_practice = normalize_for_match(upper_practice)
-    if "CICLOESPIROMETRIA" in normalized_practice or ("CICLO" in upper_practice and "ESPIRO" in upper_practice):
-        practice_raw = "Cicloespirometria"
-    elif "ESPIRO" in upper_practice or "SPIROM" in normalized_practice:
-        practice_raw = "Espirometria"
+    practice_raw = detect_drapp_practice_raw(practice_text) or detect_drapp_practice_raw(upper_practice)
 
     patient_name = extract_patient_name_from_drapp_row(
         patient_lines or row.get("raw_lines", []),
@@ -692,7 +788,7 @@ def split_drapp_ocr_line_time(line):
             enumerate(items),
             key=lambda pair: float(pair[1].get("x", 0) or 0),
         )
-        for item_index, item in ordered_items[:2]:
+        for item_index, item in ordered_items[:4]:
             parsed_time = parse_drapp_ocr_time_token(item.get("text"))
             if parsed_time:
                 filtered_items = [candidate for index, candidate in enumerate(items) if index != item_index]
@@ -705,7 +801,7 @@ def split_drapp_ocr_line_time(line):
                 return parsed_time, line_without_time, structured_line
 
     tokens = text.split()
-    for token_index in range(min(2, len(tokens))):
+    for token_index in range(min(4, len(tokens))):
         parsed_time = parse_drapp_ocr_time_token(tokens[token_index])
         if parsed_time:
             remaining_tokens = tokens[:token_index] + tokens[token_index + 1:]
@@ -770,14 +866,9 @@ def extract_drapp_rows_from_ocr_lines(lines):
                     break
 
         practice_raw = structured_fields.get("practice_raw", "") if structured_fields else ""
-        if not practice_raw:
-            normalized_upper_text = normalize_for_match(upper_text)
-            if "CICLOESPIROMETRIA" in normalized_upper_text:
-                practice_raw = "Cicloespirometria"
-            elif "CICLO" in upper_text and "ESPIRO" in upper_text:
-                practice_raw = "Cicloespirometria"
-            elif "ESPIRO" in upper_text or "SPIROM" in normalized_upper_text:
-                practice_raw = "Espirometria"
+        full_row_practice_raw = detect_drapp_practice_raw(combined_text)
+        if not practice_raw or full_row_practice_raw == "Cicloespirometria":
+            practice_raw = full_row_practice_raw or practice_raw
 
         patient_name = structured_fields.get("patient_name", "") if structured_fields else ""
         if not patient_name:

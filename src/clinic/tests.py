@@ -53,6 +53,11 @@ from .views import (
     sort_dashboard_encounters,
     unique_encounters_by_patient_day,
 )
+from .views.drapp import (
+    detect_drapp_practice_raw,
+    extract_phone_and_dni_from_drapp_text,
+    infer_study_type,
+)
 from .roles import provision_role_session_accounts
 
 
@@ -591,6 +596,155 @@ class DrappImportParsingTests(SimpleTestCase):
             ],
         )
         self.assertEqual([row["practice_raw"] for row in rows], ["Espirometria", "Espirometria"])
+
+    def test_browser_ocr_keeps_cicloespirometria_when_detail_column_reads_espirometria(self):
+        payload = [
+            {
+                "text": "Jueves 17 - diciembre 2026 Pendiente ©",
+                "y": 34,
+                "items": [
+                    {"text": "Jueves", "x": 170, "y": 34},
+                    {"text": "Pendiente", "x": 1940, "y": 34},
+                    {"text": "©", "x": 2053, "y": 34},
+                ],
+            },
+            {
+                "text": "O 16:35 ZARANDON, JESUS VALERIA DOS y Cicloespirometria Espirometría",
+                "y": 146,
+                "items": [
+                    {"text": "O", "x": 67, "y": 146},
+                    {"text": "16:35", "x": 104, "y": 146},
+                    {"text": "ZARANDON,", "x": 272, "y": 146},
+                    {"text": "JESUS", "x": 437, "y": 146},
+                    {"text": "VALERIA", "x": 519, "y": 146},
+                    {"text": "DOS", "x": 876, "y": 146},
+                    {"text": "y", "x": 959, "y": 146},
+                    {"text": "Cicloespirometria", "x": 1221, "y": 146},
+                    {"text": "Espirometría", "x": 1452, "y": 146},
+                ],
+            },
+            {
+                "text": "hace Reservado 1 (O) +54 266 4857351 31.717.054 Sin valor de consulta",
+                "y": 191,
+                "items": [
+                    {"text": "hace", "x": 63, "y": 191},
+                    {"text": "+54", "x": 316, "y": 191},
+                    {"text": "266", "x": 365, "y": 191},
+                    {"text": "4857351", "x": 410, "y": 191},
+                    {"text": "31.717.054", "x": 540, "y": 191},
+                    {"text": "Sin", "x": 879, "y": 191},
+                ],
+            },
+        ]
+
+        rows = extract_drapp_rows_from_browser_ocr(json.dumps(payload))
+
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["datetime_raw"], "16:35")
+        self.assertEqual(rows[0]["patient_name"], "ZARANDON, JESUS VALERIA")
+        self.assertEqual(rows[0]["dni"], "31717054")
+        self.assertEqual(rows[0]["practice_raw"], "Cicloespirometria")
+        self.assertEqual(infer_study_type(rows[0]["practice_raw"]), "Ciclometria")
+
+    def test_browser_ocr_recovers_row_after_stray_time_fragment(self):
+        payload = [
+            {
+                "text": "Jueves 17 - diciembre 2026 Pendiente ©",
+                "y": 34,
+                "items": [
+                    {"text": "Jueves", "x": 170, "y": 34},
+                    {"text": "Pendiente", "x": 1940, "y": 34},
+                    {"text": "©", "x": 2053, "y": 34},
+                ],
+            },
+            {
+                "text": "O 16:35 ZARANDON, JESUS VALERIA Cicloespirometria",
+                "y": 146,
+                "items": [
+                    {"text": "O", "x": 67, "y": 146},
+                    {"text": "16:35", "x": 104, "y": 146},
+                    {"text": "ZARANDON,", "x": 272, "y": 146},
+                    {"text": "JESUS", "x": 437, "y": 146},
+                    {"text": "VALERIA", "x": 519, "y": 146},
+                    {"text": "Cicloespirometria", "x": 1221, "y": 146},
+                ],
+            },
+            {
+                "text": "hace Reservado +54 266 4857351 31.717.054",
+                "y": 191,
+                "items": [
+                    {"text": "+54", "x": 316, "y": 191},
+                    {"text": "266", "x": 365, "y": 191},
+                    {"text": "4857351", "x": 410, "y": 191},
+                    {"text": "31.717.054", "x": 540, "y": 191},
+                ],
+            },
+            {
+                "text": "O 17: 17:30 BECERRA, MARIO ANDRES Prod hd Consulta Neumonologa",
+                "y": 323,
+                "items": [
+                    {"text": "O", "x": 66, "y": 323},
+                    {"text": "17:", "x": 104, "y": 323},
+                    {"text": "17:30", "x": 139, "y": 323},
+                    {"text": "BECERRA,", "x": 272, "y": 323},
+                    {"text": "MARIO", "x": 400, "y": 323},
+                    {"text": "ANDRES", "x": 496, "y": 323},
+                ],
+            },
+            {
+                "text": "hace Reservado 21 días +54 1130877856 25.870.084",
+                "y": 368,
+                "items": [
+                    {"text": "+54", "x": 317, "y": 368},
+                    {"text": "1130877856", "x": 366, "y": 368},
+                    {"text": "25.870.084", "x": 539, "y": 368},
+                ],
+            },
+        ]
+
+        rows = extract_drapp_rows_from_browser_ocr(json.dumps(payload))
+
+        self.assertEqual(
+            [(row["datetime_raw"], row["patient_name"], row["dni"]) for row in rows],
+            [
+                ("16:35", "ZARANDON, JESUS VALERIA", "31717054"),
+                ("17:30", "BECERRA, MARIO ANDRES", "25870084"),
+            ],
+        )
+
+    def test_extracts_ocr_confused_and_attached_dni_without_swallowing_phone(self):
+        cases = [
+            ("+54 266 485 7351 31.717.054", "+542664857351", "31717054"),
+            ("+54 266 485 7351 3I.7I7.054", "+542664857351", "31717054"),
+            ("+5411 3087 7856 25.87O.O84", "+541130877856", "25870084"),
+            ("+54113087785625.870.084", "+541130877856", "25870084"),
+            ("+5426575809643.697.049", "+542657580964", "3697049"),
+            ("+542664857351 31717054", "+542664857351", "31717054"),
+            ("+5411 2087 785 25.870.084", "+54112087785", "25870084"),
+            ("+54 266 485 7351 31.717054", "+542664857351", "31717054"),
+        ]
+
+        for raw_text, expected_phone, expected_dni in cases:
+            with self.subTest(raw_text=raw_text):
+                self.assertEqual(
+                    extract_phone_and_dni_from_drapp_text(raw_text),
+                    (expected_phone, expected_dni),
+                )
+
+    def test_practice_detection_tolerates_common_ocr_substitutions(self):
+        for raw_practice in (
+            "C1cloesp1rometr1a",
+            "GICLOESPIROMETRIA",
+            "CicIo espirometria",
+            "Ciclometria",
+        ):
+            with self.subTest(raw_practice=raw_practice):
+                self.assertEqual(detect_drapp_practice_raw(raw_practice), "Cicloespirometria")
+                self.assertEqual(infer_study_type(raw_practice), "Ciclometria")
+        for raw_practice in ("Espirometria", "spirometr1a", "Espirometr1a", "5pirometria"):
+            with self.subTest(raw_practice=raw_practice):
+                self.assertEqual(detect_drapp_practice_raw(raw_practice), "Espirometria")
+                self.assertEqual(infer_study_type(raw_practice), "Espirometria")
 
     def test_raw_text_accepts_compact_ocr_time_at_line_start(self):
         rows = extract_drapp_rows_from_text(
@@ -1211,6 +1365,8 @@ class DashboardInlineUpdateTests(TestCase):
         self.assertIn('interval: 15000', dashboard_sync_js)
         self.assertIn('espiro-agenda-scroll-y', dashboard_sync_js)
         self.assertIn('skipReorder: true, preserveViewport: true', dashboard_sync_js)
+        self.assertIn("function binarizeCanvasForOcr", dashboard_sync_js)
+        self.assertIn("2200 / image.width", dashboard_sync_js)
 
     def test_dashboard_renders_manual_save_buttons_for_vitals(self):
         with patch("clinic.views.timezone.localdate", return_value=date(2026, 6, 5)):

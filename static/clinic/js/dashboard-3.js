@@ -1008,6 +1008,62 @@
                 return String(value || "").replace(/\s+/g, " ").trim();
             }
 
+            function binarizeCanvasForOcr(context, width, height) {
+                var imageData;
+                var data;
+                var histogram = new Array(256);
+                var total;
+                var sum = 0;
+                var sumBackground = 0;
+                var weightBackground = 0;
+                var maxVariance = -1;
+                var threshold = 190;
+                var i;
+                var gray;
+                var weightForeground;
+                var meanBackground;
+                var meanForeground;
+                var variance;
+                var value;
+
+                try {
+                    imageData = context.getImageData(0, 0, width, height);
+                } catch (error) {
+                    return;
+                }
+                data = imageData.data;
+                for (i = 0; i < 256; i += 1) histogram[i] = 0;
+                for (i = 0; i < data.length; i += 4) {
+                    gray = Math.round((data[i] * 299 + data[i + 1] * 587 + data[i + 2] * 114) / 1000);
+                    data[i] = gray;
+                    histogram[gray] += 1;
+                }
+                total = data.length / 4;
+                for (i = 0; i < 256; i += 1) sum += i * histogram[i];
+                for (i = 0; i < 256; i += 1) {
+                    weightBackground += histogram[i];
+                    if (!weightBackground) continue;
+                    weightForeground = total - weightBackground;
+                    if (!weightForeground) break;
+                    sumBackground += i * histogram[i];
+                    meanBackground = sumBackground / weightBackground;
+                    meanForeground = (sum - sumBackground) / weightForeground;
+                    variance = weightBackground * weightForeground * (meanBackground - meanForeground) * (meanBackground - meanForeground);
+                    if (variance > maxVariance) {
+                        maxVariance = variance;
+                        threshold = i;
+                    }
+                }
+                threshold = Math.max(140, Math.min(225, threshold));
+                for (i = 0; i < data.length; i += 4) {
+                    value = data[i] > threshold ? 255 : 0;
+                    data[i] = value;
+                    data[i + 1] = value;
+                    data[i + 2] = value;
+                }
+                context.putImageData(imageData, 0, 0);
+            }
+
             function buildPayloadFromWords(result) {
                 var words = (((result || {}).data || {}).words || []);
                 var items = [];
@@ -1130,7 +1186,7 @@
                     reader.onload = function (event) {
                         image = new window.Image();
                         image.onload = function () {
-                            scale = image.width < 1100 ? 2.4 : (image.width < 1500 ? 1.65 : 1);
+                            scale = image.width < 2200 ? (2200 / image.width) : 1;
                             targetWidth = Math.max(image.width, Math.round(image.width * scale));
                             targetHeight = Math.max(image.height, Math.round(image.height * scale));
                             canvas = document.createElement("canvas");
@@ -1144,13 +1200,8 @@
                             context.fillStyle = "#ffffff";
                             context.fillRect(0, 0, targetWidth, targetHeight);
                             context.imageSmoothingEnabled = true;
-                            if (typeof context.filter !== "undefined") {
-                                context.filter = "grayscale(1) contrast(1.3) brightness(1.05)";
-                            }
                             context.drawImage(image, 0, 0, targetWidth, targetHeight);
-                            if (typeof context.filter !== "undefined") {
-                                context.filter = "none";
-                            }
+                            binarizeCanvasForOcr(context, targetWidth, targetHeight);
                             resolve(canvas);
                         };
                         image.onerror = function () { reject(new Error("No pude procesar la captura.")); };
