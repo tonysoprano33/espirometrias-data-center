@@ -3427,6 +3427,17 @@ class PrintReportViewTests(TestCase):
         self.assertIn("FC: 64", html)
         self.assertNotIn("FC: 64%", html)
 
+    def test_print_attachment_pages_fit_within_a_single_sheet(self):
+        for css_path in ("clinic/css/encounter_print.css", "clinic/css/daily_print.css"):
+            with self.subTest(css_path=css_path):
+                css = static_asset_text(css_path)
+                self.assertIn(".sheet-pdf", css)
+                self.assertIn(".print-attachment-image", css)
+                self.assertIn("height: 11in;", css)
+                self.assertIn("max-height: 11in;", css)
+                self.assertIn("object-fit: contain;", css)
+                self.assertIn("page-break-after: auto;", css)
+
     def test_daily_print_prefers_complete_duplicate_over_incomplete_duplicate(self):
         duplicate = Encounter.objects.create(
             patient=self.patient,
