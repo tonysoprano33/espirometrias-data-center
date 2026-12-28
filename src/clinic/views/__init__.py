@@ -7,3 +7,4 @@ from .agenda import *  # noqa: F401,F403
 from .patients import *  # noqa: F401,F403
 from .review import *  # noqa: F401,F403
 from .encounters import *  # noqa: F401,F403
+from .telegram import *  # noqa: F401,F403

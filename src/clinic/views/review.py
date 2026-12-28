@@ -61,6 +61,11 @@ from .common import (
 from .statistics import format_day_label
 from .agenda import get_agenda_api_payload
 from ..analysis_queue import analysis_queue_enabled, enqueue_attachment_analysis
+from ..telegram_bot import (
+    auto_send_result_to_telegram,
+    has_active_doctor_links,
+    telegram_is_configured,
+)
 
 @login_required
 @permission_required("clinic.review_medically", raise_exception=True)
@@ -501,6 +506,7 @@ def doctor_review_upload_api(request, pk):
         request.user,
         details="Se marco como atendido al cargar el resultado de espirometria desde Next.",
     )
+    auto_send_result_to_telegram(encounter, actor=request.user)
 
     if analysis_queued:
         message = "Archivo guardado. La lectura automatica quedo en cola y se actualizara en segundo plano."
@@ -664,6 +670,7 @@ def doctor_review_detail(request, pk):
                     request.user,
                     details="Se marco como atendido al cargar el resultado de espirometria.",
                 )
+                auto_send_result_to_telegram(encounter, actor=request.user)
                 if analysis_queued:
                     pass
                 elif snapshot and patient_identity_mismatch:
@@ -827,6 +834,8 @@ def doctor_review_detail(request, pk):
             "review_queue": review_queue,
             "previous_review_encounter": review_queue["previous_encounter"],
             "next_review_encounter": next_review_encounter,
+            "telegram_configured": telegram_is_configured(),
+            "telegram_has_recipients": has_active_doctor_links(),
         },
     )
 
@@ -835,7 +844,10 @@ def doctor_review_detail(request, pk):
 @permission_required("clinic.review_medically", raise_exception=True)
 @never_cache
 def doctor_review_queue_state(request, pk):
-    encounter = get_object_or_404(Encounter.objects.only("encounter_date"), pk=pk)
+    encounter = get_object_or_404(
+        Encounter.objects.select_related("spirometry_result"),
+        pk=pk,
+    )
     queue_info = build_doctor_review_queue(encounter.encounter_date, encounter)
     previous_encounter = queue_info["previous_encounter"]
     next_encounter = queue_info["next_encounter"]
@@ -866,5 +878,6 @@ def doctor_review_queue_state(request, pk):
             "next_encounter_url": reverse("clinic:doctor_review_detail", args=[next_encounter.pk]) if next_encounter else "",
             "queue_date_label": encounter.encounter_date.strftime("%d/%m/%Y"),
             "pending_ids": [item.pk for item in queue_info["pending_encounters"]],
+            "current_result_code": get_result_code_from_encounter(encounter),
         }
     )

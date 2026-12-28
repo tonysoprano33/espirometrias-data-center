@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Telegram | Clinica Espiro{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'clinic/css/telegram_settings.css' %}?v={{ clinic_client_version|urlencode }}">
+
+<section class="card telegram-page">
+    <div class="telegram-hero">
+        <span class="telegram-eyebrow">Notificaciones</span>
+        <h1 class="section-title">Telegram del medico</h1>
+        <p class="muted m-0">
+            Vincula tu cuenta para recibir los resultados de espirometria con una foto o PDF del estudio.
+            Cuando eligas el codigo final con los botones del mensaje, se guarda automaticamente en la revision medica.
+        </p>
+    </div>
+
+    {% if not telegram_configured %}
+        <div class="telegram-alert" role="status">
+            <strong>Telegram no esta configurado en el servidor.</strong>
+            Falta definir <code>TELEGRAM_BOT_TOKEN</code> en las variables de entorno para poder enviar resultados.
+        </div>
+    {% endif %}
+
+    <div class="telegram-grid">
+        <article class="telegram-card">
+            <h2>Estado de la vinculacion</h2>
+            {% if telegram_link and telegram_link.is_linked %}
+                <p class="telegram-status is-linked">Telegram vinculado</p>
+                <ul class="telegram-data">
+                    <li><span>Chat ID</span><strong>{{ telegram_link.chat_id }}</strong></li>
+                    {% if telegram_link.telegram_username %}
+                        <li><span>Usuario</span><strong>@{{ telegram_link.telegram_username }}</strong></li>
+                    {% endif %}
+                    {% if telegram_link.telegram_name %}
+                        <li><span>Nombre</span><strong>{{ telegram_link.telegram_name }}</strong></li>
+                    {% endif %}
+                    <li><span>Vinculado</span><strong>{{ telegram_link.linked_at|date:"d/m/Y H:i" }}</strong></li>
+                </ul>
+                <form method="post" class="telegram-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="unlink">
+                    <button class="button secondary" type="submit">Desvincular Telegram</button>
+                </form>
+            {% else %}
+                <p class="telegram-status is-unlinked">Sin vincular</p>
+                <p class="muted">
+                    Genera un codigo de vinculacion y enviaselo al bot desde tu Telegram personal.
+                    El codigo vence a los pocos minutos y se usa una sola vez.
+                </p>
+                <form method="post" class="telegram-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="generate_code">
+                    <button class="button" type="submit">
+                        {% if telegram_code_active %}Generar nuevo codigo{% else %}Generar codigo de vinculacion{% endif %}
+                    </button>
+                </form>
+                {% if telegram_code_active %}
+                    <div class="telegram-code-box">
+                        <span>Codigo de vinculacion</span>
+                        <strong>{{ telegram_link.link_code }}</strong>
+                        <p class="muted m-0">Vence el {{ telegram_link.link_code_expires_at|date:"d/m/Y H:i" }}</p>
+                    </div>
+                    <div class="telegram-steps">
+                        <p class="m-0"><strong>1.</strong> Abri Telegram y busca al bot{% if telegram_bot_username %} <strong>@{{ telegram_bot_username }}</strong>{% endif %}.</p>
+                        <p class="m-0"><strong>2.</strong> Enviale este mensaje:</p>
+                        <code class="telegram-command">/start {{ telegram_link.link_code }}</code>
+                        {% if telegram_deep_link %}
+                            <p class="m-0"><strong>3.</strong> O toca el boton para abrir el bot con el codigo ya cargado:</p>
+                            <a class="button alt telegram-open-bot" href="{{ telegram_deep_link }}" target="_blank" rel="noopener">Abrir bot en Telegram</a>
+                        {% endif %}
+                    </div>
+                {% elif telegram_bot_username %}
+                    <p class="muted">Bot configurado: <strong>@{{ telegram_bot_username }}</strong></p>
+                {% endif %}
+            {% endif %}
+        </article>
+
+        <article class="telegram-card">
+            <h2>Envio de resultados</h2>
+            {% if telegram_link and telegram_link.is_linked %}
+                <form method="post" class="telegram-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="toggle_auto">
+                    <input type="hidden" name="auto_send" value="{% if telegram_link.auto_send %}0{% else %}1{% endif %}">
+                    <p class="telegram-auto-state {% if telegram_link.auto_send %}is-on{% else %}is-off{% endif %}">
+                        Envio automatico: {% if telegram_link.auto_send %}activado{% else %}desactivado{% endif %}
+                    </p>
+                    <p class="muted">
+                        Con el envio automatico activado, cada vez que se carga un PDF o foto de resultado
+                        se envia a tu Telegram sin tener que tocar nada en la web.
+                    </p>
+                    <button class="button secondary" type="submit">
+                        {% if telegram_link.auto_send %}Desactivar envio automatico{% else %}Activar envio automatico{% endif %}
+                    </button>
+                </form>
+            {% else %}
+                <p class="muted">
+                    Primero vincula tu Telegram. Despues podes elegir si los resultados se envian solos
+                    al cargarse o solo cuando alguien usa el boton "Enviar resultado al doctor por Telegram".
+                </p>
+            {% endif %}
+            <p class="muted m-0">
+                En la pantalla de revision medica tambien esta el boton
+                <strong>Enviar resultado al doctor por Telegram</strong> para mandar un resultado en el momento.
+            </p>
+        </article>
+    </div>
+
+    <section class="telegram-help">
+        <h2>Como se elige el resultado</h2>
+        <ol>
+            <li>El bot envia la foto o el PDF del estudio con el nombre del paciente, DNI, fecha y cobertura.</li>
+            <li>Debajo del mensaje aparecen los botones: N, OL, OM, OMS, OS, RL, RM, RMS, RS y un menu de codigos mixtos.</li>
+            <li>Al tocar un codigo, la revision medica queda guardada y validada en la web con ese resultado.</li>
+        </ol>
+    </section>
+</section>
+{% endblock %}

@@ -94,6 +94,16 @@ class EncounterEventType(models.TextChoices):
     IMPORT = "import", "Importacion"
 
 
+class TelegramDispatchTrigger(models.TextChoices):
+    MANUAL = "manual", "Manual"
+    AUTO = "auto", "Automatico"
+
+
+class TelegramDispatchStatus(models.TextChoices):
+    SENT = "sent", "Enviado"
+    ERROR = "error", "Error"
+
+
 class Patient(TimeStampedModel):
     objects = ActiveManager()
     all_objects = models.Manager()
@@ -487,6 +497,76 @@ class GeneratedReport(TimeStampedModel):
 
     def __str__(self):
         return f"{self.report_type} - {self.encounter}"
+
+
+class TelegramLink(TimeStampedModel):
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="telegram_link")
+    chat_id = models.BigIntegerField("Chat ID de Telegram", unique=True, blank=True, null=True)
+    telegram_username = models.CharField("Usuario de Telegram", max_length=120, blank=True)
+    telegram_name = models.CharField("Nombre en Telegram", max_length=200, blank=True)
+    link_code = models.CharField("Codigo de vinculacion", max_length=24, blank=True, db_index=True)
+    link_code_expires_at = models.DateTimeField("Vence el", blank=True, null=True)
+    linked_at = models.DateTimeField("Vinculado el", blank=True, null=True)
+    auto_send = models.BooleanField("Enviar automaticamente", default=True)
+
+    class Meta:
+        verbose_name = "Vinculacion de Telegram"
+        verbose_name_plural = "Vinculaciones de Telegram"
+
+    def __str__(self):
+        return f"{self.user} - {self.chat_id or 'sin vincular'}"
+
+    @property
+    def is_linked(self):
+        return bool(self.chat_id and self.linked_at)
+
+
+class TelegramResultDispatch(TimeStampedModel):
+    encounter = models.ForeignKey(Encounter, on_delete=models.CASCADE, related_name="telegram_dispatches")
+    attachment = models.ForeignKey(
+        Attachment,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="telegram_dispatches",
+    )
+    doctor = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="telegram_dispatches",
+    )
+    sent_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="telegram_dispatches_sent",
+    )
+    chat_id = models.BigIntegerField("Chat ID")
+    message_id = models.BigIntegerField("Mensaje ID", blank=True, null=True)
+    trigger = models.CharField(
+        "Disparador",
+        max_length=20,
+        choices=TelegramDispatchTrigger.choices,
+        default=TelegramDispatchTrigger.MANUAL,
+    )
+    status = models.CharField(
+        "Estado",
+        max_length=20,
+        choices=TelegramDispatchStatus.choices,
+        default=TelegramDispatchStatus.SENT,
+    )
+    error_message = models.CharField("Error", max_length=280, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "Envio de resultado por Telegram"
+        verbose_name_plural = "Envios de resultados por Telegram"
+
+    def __str__(self):
+        return f"{self.encounter} -> {self.chat_id} ({self.status})"
 
 
 class EncounterEvent(TimeStampedModel):

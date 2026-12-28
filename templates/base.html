@@ -67,6 +67,7 @@
                     <a href="{% url 'clinic:patient_list' %}" data-work-mode-visible="espirometrista" class="{% if request.resolver_match and request.resolver_match.url_name == 'patient_list' %}current{% endif %}">Pacientes</a>
                     {% if perms.clinic.manage_agenda %}<a href="{% url 'clinic:recycle_bin' %}" data-work-mode-visible="espirometrista" class="{% if request.resolver_match and request.resolver_match.url_name == 'recycle_bin' %}current{% endif %}">Papelera</a>{% endif %}
                     {% if perms.clinic.review_medically %}<a href="{% url 'clinic:doctor_review_list' %}" data-work-mode-visible="medico espirometrista" class="{% if request.resolver_match and request.resolver_match.url_name == 'doctor_review_list' %}current{% endif %}">Revision medica</a>{% endif %}
+                    {% if perms.clinic.review_medically %}<a href="{% url 'clinic:telegram_settings' %}" data-work-mode-visible="medico espirometrista" class="{% if request.resolver_match and request.resolver_match.url_name == 'telegram_settings' %}current{% endif %}">Telegram</a>{% endif %}
                     {% if request.user.is_staff %}<a href="{% url 'admin:index' %}" data-work-mode-visible="espirometrista" class="{% if request.resolver_match and 'admin' in request.path %}current{% endif %}">Admin</a>{% endif %}
                     <form method="post" action="{% url 'logout' %}" data-work-mode-visible="espirometrista">
                         {% csrf_token %}

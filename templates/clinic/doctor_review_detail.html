@@ -18,6 +18,13 @@
     </div>
 
     <div class="doctor-review-actions">
+        {% if pdf_attachment %}
+            <form method="post" action="{% url 'clinic:doctor_review_send_telegram' encounter.pk %}" class="telegram-send-form">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <button class="button alt telegram-send-button" type="submit">Enviar resultado al doctor por Telegram</button>
+            </form>
+        {% endif %}
         {% if pdf_attachment_url %}
             <details class="review-file-options">
                 <summary>Opciones del archivo</summary>
@@ -30,6 +37,18 @@
             <span class="muted">Archivo original no disponible</span>
         {% endif %}
     </div>
+    {% if pdf_attachment %}
+        <p class="telegram-send-hint">
+            {% if not telegram_configured %}
+                Telegram no esta configurado en el servidor.
+            {% elif telegram_has_recipients %}
+                El resultado se envia al Telegram de los medicos vinculados. Al elegir un codigo ahi, se guarda automaticamente en esta ficha.
+            {% else %}
+                Ningun medico vinculo su Telegram todavia.
+                <a href="{% url 'clinic:telegram_settings' %}">Configurar Telegram</a>
+            {% endif %}
+        </p>
+    {% endif %}
 
     <div
         class="review-queue-banner"

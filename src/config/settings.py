@@ -210,6 +210,15 @@ CLINIC_CLIENT_VERSION = (
     or env_value("CLINIC_CLIENT_VERSION", "local-dev")
 )
 CLINIC_SPECULATION_RULES = env_flag("CLINIC_SPECULATION_RULES", False)
+# Telegram Bot API: envia resultados al medico y guarda el codigo elegido.
+TELEGRAM_BOT_TOKEN = env_value("TELEGRAM_BOT_TOKEN")
+TELEGRAM_WEBHOOK_SECRET = env_value("TELEGRAM_WEBHOOK_SECRET")
+TELEGRAM_BOT_USERNAME = env_value("TELEGRAM_BOT_USERNAME").lstrip("@")
+TELEGRAM_API_BASE_URL = env_value("TELEGRAM_API_BASE_URL", "https://api.telegram.org")
+try:
+    TELEGRAM_LINK_CODE_MINUTES = max(1, int(env_value("TELEGRAM_LINK_CODE_MINUTES", "15") or "15"))
+except ValueError:
+    TELEGRAM_LINK_CODE_MINUTES = 15
 LOCAL_QA = env_flag("FORCE_LOCAL_QA")
 USE_SUPABASE_STORAGE_REQUESTED = env_flag("USE_SUPABASE_STORAGE", True)
 REQUIRE_SUPABASE_STORAGE = env_flag("REQUIRE_SUPABASE_STORAGE", bool(os.getenv("VERCEL")))

@@ -48,5 +48,8 @@ urlpatterns = [
     path("imprimir-dia/", views.daily_print_view, name="daily_print"),
     path("revision-medica/", views.doctor_review_list, name="doctor_review_list"),
     path("revision-medica/<int:pk>/cola/", views.doctor_review_queue_state, name="doctor_review_queue_state"),
+    path("revision-medica/<int:pk>/telegram/", views.doctor_review_send_telegram, name="doctor_review_send_telegram"),
     path("revision-medica/<int:pk>/", views.doctor_review_detail, name="doctor_review_detail"),
+    path("telegram/", views.telegram_settings, name="telegram_settings"),
+    path("telegram/webhook/", views.telegram_webhook, name="telegram_webhook"),
 ]

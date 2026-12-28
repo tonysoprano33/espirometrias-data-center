@@ -86,6 +86,30 @@ Sin `--loop` procesa hasta `--limit` trabajos y muestra el estado de la cola;
 es adecuado para cron o tareas programadas. Los trabajos trabados se reencolan
 o vencen segun `CLINIC_ANALYSIS_STALE_MINUTES` (default 15).
 
+### Telegram para revision medica
+
+1. Crear un bot con `@BotFather` y definir en el entorno:
+   `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` y (opcional)
+   `TELEGRAM_BOT_USERNAME`.
+2. Registrar el webhook apuntando al despliegue:
+
+   ```powershell
+   curl "https://api.telegram.org/bot$env:TELEGRAM_BOT_TOKEN/setWebhook" `
+     -d "url=https://<host>/telegram/webhook/" `
+     -d "secret_token=$env:TELEGRAM_WEBHOOK_SECRET"
+   ```
+
+3. Cada medico con permiso de revision medica entra a **Telegram** en la barra
+   superior, genera un codigo y lo envia al bot con `/start CODIGO` (o usa el
+   boton directo). Desde ahi puede activar o desactivar el envio automatico.
+4. Al cargar un PDF/foto de resultado, el bot envia la imagen (o el PDF) con los
+   datos del paciente y botones para elegir N, OL, OM, OMS, OS, RL, RM, RMS, RS
+   o codigos mixtos. Al tocar un codigo, la revision queda guardada en la web y
+   el mensaje muestra el boton **Volver a dar resultado** para corregir la
+   seleccion. Si el medico envia `/disconnect` al bot, se desvincula su chat.
+   En la ficha de revision tambien esta el boton manual **Enviar resultado al
+   doctor por Telegram**.
+
 ## Documentacion
 
 - `docs/AUDIT-2026-12-16.md`: auditoria integral, decisiones y verificacion.

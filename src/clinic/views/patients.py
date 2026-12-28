@@ -1,5 +1,6 @@
 from .common import (
     Attachment,
+    AttachmentKind,
     Count,
     CoverageType,
     Encounter,
@@ -68,6 +69,7 @@ from .statistics import (
     describe_progression,
 )
 from .agenda import get_agenda_api_payload, save_quick_encounter
+from ..telegram_bot import auto_send_result_to_telegram
 
 @login_required
 def patient_list(request):
@@ -656,6 +658,8 @@ def patient_detail(request, pk):
                 actor=request.user,
                 details=f"Archivo: {attachment.original_name} | Tipo: {attachment.get_file_kind_display()}",
             )
+            if file_kind in (AttachmentKind.PDF_RESULTADO, AttachmentKind.FOTO_RESULTADO):
+                auto_send_result_to_telegram(encounter, actor=request.user)
             messages.success(request, "Documento agregado al paciente correctamente.")
             return redirect("clinic:patient_detail", pk=patient.pk)
 

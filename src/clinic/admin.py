@@ -9,6 +9,8 @@ from .models import (
     Patient,
     ReferringPhysician,
     SpirometryResult,
+    TelegramLink,
+    TelegramResultDispatch,
     VitalSigns,
     WalkTest,
 )
@@ -86,6 +88,22 @@ class AttachmentAnalysisJobAdmin(admin.ModelAdmin):
 class GeneratedReportAdmin(admin.ModelAdmin):
     list_display = ("report_type", "encounter", "generated_by", "created_at")
     list_filter = ("report_type",)
+
+
+@admin.register(TelegramLink)
+class TelegramLinkAdmin(admin.ModelAdmin):
+    list_display = ("user", "chat_id", "telegram_username", "linked_at", "auto_send")
+    list_filter = ("auto_send",)
+    search_fields = ("user__username", "telegram_username", "telegram_name", "chat_id")
+    readonly_fields = ("created_at", "updated_at", "linked_at")
+
+
+@admin.register(TelegramResultDispatch)
+class TelegramResultDispatchAdmin(admin.ModelAdmin):
+    list_display = ("encounter", "doctor", "chat_id", "trigger", "status", "created_at")
+    list_filter = ("trigger", "status")
+    search_fields = ("encounter__patient__full_name", "doctor__username", "chat_id")
+    readonly_fields = ("created_at", "updated_at")
 
 
 @admin.register(EncounterEvent)

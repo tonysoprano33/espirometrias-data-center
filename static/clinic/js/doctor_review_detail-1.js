@@ -26,6 +26,9 @@
         var nextReviewCaption = document.querySelector("[data-next-review-caption]");
         var nextReviewEmpty = document.querySelector("[data-next-review-empty]");
         var knownPendingIds = [];
+        var lastServerResultCode = doctorResultField
+            ? String(doctorResultField.getAttribute("data-saved-value") || "").trim()
+            : "";
         var reviewQueueInterval = 60000;
         var maxReviewQueueInterval = 300000;
         var nextReviewQueueDelay = reviewQueueInterval;
@@ -171,8 +174,20 @@
             nextReviewQueueDelay = reviewQueueInterval;
         }
 
+        function syncResultFromServer(payload) {
+            if (!doctorResultField || !resultInputs.length) return;
+            var serverCode = String((payload && payload.current_result_code) || "").trim();
+            if (!serverCode || serverCode === lastServerResultCode) return;
+            if (document.activeElement === resultInputs[0]) return;
+            resultInputs[0].value = serverCode;
+            doctorResultField.setAttribute("data-saved-value", serverCode);
+            lastServerResultCode = serverCode;
+            syncDoctorResultState();
+        }
+
         function applyReviewQueue(payload) {
             if (!payload.ok) return false;
+            syncResultFromServer(payload);
             var state = JSON.stringify(payload);
             if (state === lastReviewQueueState) {
                 setQueueLiveMessage("");
